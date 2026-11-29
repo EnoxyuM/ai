@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
@@ -12,12 +13,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
     <style>
         :root {
-            --bg-color: #131314;
-            --chat-bg: #1e1f20;
-            --input-bg: #282a2d;
-            --text-color: #e3e3e3;
-            --accent-color: #a8c7fa;
-            --user-msg-bg: #2a2b2d;
+            --bg-color: #131314; --chat-bg: #1e1f20; --input-bg: #282a2d;
+            --text-color: #e3e3e3; --accent-color: #a8c7fa; --user-msg-bg: #2a2b2d;
             color-scheme: dark;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -26,550 +23,188 @@
         ::-webkit-scrollbar-thumb { background: #3c4043; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #4f5357; }
         html { scrollbar-width: thin; scrollbar-color: #3c4043 var(--bg-color); }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color); color: var(--text-color);
-            height: 100vh; overflow: hidden;
-        }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg-color); color: var(--text-color); height: 100vh; overflow: hidden; }
+
+        /* General Layout */
         .app-container { display: flex; width: 100vw; height: 100vh; overflow: hidden; position: relative; }
-        .sidebar {
-            width: 260px; background-color: var(--bg-color);
-            border-right: 1px solid #2d2f31; display: flex; flex-direction: column;
-            height: 100%; flex-shrink: 0; z-index: 100; user-select: none;
+        .sidebar, .right-panel { width: 260px; background: var(--bg-color); display: flex; flex-direction: column; height: 100%; flex-shrink: 0; z-index: 100; user-select: none; }
+        .sidebar { border-right: 1px solid #2d2f31; }
+        .right-panel { border-left: 1px solid #2d2f31; }
+        .main-content { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; }
+        
+        /* Unified Buttons */
+        .new-chat-btn, .api-add-trigger-btn, .mobile-header-btn {
+            padding: 10px 16px; background: #282a2d; border: 1px solid #3c4043; color: var(--text-color);
+            border-radius: 20px; cursor: pointer; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;
         }
-        .new-chat-btn {
-            margin: 16px; padding: 10px 16px; background-color: #282a2d;
-            border: 1px solid #3c4043; color: var(--text-color); border-radius: 20px;
-            cursor: pointer; font-size: 14px; font-weight: 500;
-            display: flex; align-items: center; justify-content: center; gap: 8px;
-            transition: all 0.2s;
+        .new-chat-btn { margin: 16px; }
+        .new-chat-btn:hover, .api-add-trigger-btn:hover { background: #3c4043; border-color: var(--accent-color); }
+
+        /* Unified Interactive Lists (History, API, Models) */
+        .history-title, .right-panel-title, .api-group-title { padding: 16px 20px 8px; font-size: 11px; color: #80868b; text-transform: uppercase; letter-spacing: 0.8px; font-weight: bold; }
+        .api-group-title { padding: 8px 12px 4px; margin: 0; }
+        .history-list, .model-selector-container, .api-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 8px 16px; }
+        .model-selector-container { padding-bottom: 0; }
+        
+        .history-item, .api-item, .model-option {
+            display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px;
+            cursor: pointer; color: #c4c7c5; font-size: 13.5px; transition: all 0.2s; position: relative; min-height: 38px;
         }
-        .new-chat-btn:hover { background-color: #3c4043; border-color: var(--accent-color); }
-        .history-title, .right-panel-title {
-            padding: 16px 20px 8px 20px; font-size: 11px; color: #80868b;
-            text-transform: uppercase; letter-spacing: 0.8px; font-weight: bold;
-        }
-        .right-panel-title-row {
-            display: flex; align-items: center; justify-content: space-between; padding-right: 20px;
-        }
-        .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 8px 16px 8px; }
-        .history-item {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 8px 12px; border-radius: 8px; cursor: pointer;
-            color: #c4c7c5; font-size: 13.5px; transition: all 0.2s;
-            position: relative; min-height: 38px;
-        }
-        .history-item:hover { background-color: #2a2b2d; color: #fff; }
-        .history-item.active { background-color: #2d2f31; color: var(--accent-color); font-weight: 500; }
-        .history-item-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-        .history-item-delete {
-            background: none; border: none; color: #80868b; cursor: pointer;
-            display: none; align-items: center; justify-content: center;
+        .model-option { flex-direction: column; align-items: flex-start; }
+        .history-item:hover, .api-item:hover, .model-option:hover { background: #2a2b2d; color: #fff; }
+        .history-item.active, .api-item.active, .model-option.active { background: #2d2f31; color: var(--accent-color); font-weight: 500; }
+        .history-item-text, .api-item-btn { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+        .api-item-btn { background: none; border: none; color: inherit; text-align: left; font-size: 13.5px; cursor: pointer; pointer-events: auto; }
+
+        /* Action Buttons & Icons */
+        .action-btn, .copy-code-btn, .collapse-code-btn, .history-item-delete, .api-action-btn, .scroll-nav-btn {
+            background: none; border: none; color: #80868b; cursor: pointer; display: none; align-items: center; justify-content: center;
             padding: 4px; border-radius: 4px; transition: all 0.2s;
         }
-        .history-item-delete:hover { color: #ff6b6b; background-color: rgba(255,107,107,0.15); }
-        .history-item:hover .history-item-delete { display: flex; }
-        .sidebar-footer { padding: 16px; display: flex; align-items: center; justify-content: center; border-top: 1px solid #2d2f31; }
-        .info-container { position: relative; display: inline-block; cursor: pointer; }
-        .info-icon {
-            display: flex; align-items: center; justify-content: center;
-            width: 20px; height: 20px; border: 1.5px solid #80868b; color: #80868b;
-            border-radius: 50%; font-family: serif; font-size: 12px; font-weight: bold;
-            font-style: italic; transition: all 0.2s;
+        .action-btn, .copy-code-btn, .collapse-code-btn {
+            display: flex; background: rgba(30, 31, 32, 0.85); border: 1px solid #3c4043; width: 28px; height: 28px; backdrop-filter: blur(2px);
         }
-        .info-container:hover .info-icon { color: var(--accent-color); border-color: var(--accent-color); }
-        .info-tooltip {
-            visibility: hidden; width: 220px; background-color: #202124; color: var(--text-color);
-            text-align: center; border-radius: 6px; padding: 8px 12px; position: absolute;
-            bottom: 135%; left: 50%; transform: translateX(-50%); z-index: 200;
-            font-size: 11px; line-height: 1.4; opacity: 0;
-            transition: opacity 0.2s, visibility 0.2s; pointer-events: none;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.5); border: 1px solid #3c4043;
-        }
-        .info-tooltip::after {
-            content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px;
-            border-width: 5px; border-style: solid;
-            border-color: #202124 transparent transparent transparent;
-        }
-        .info-container:hover .info-tooltip { visibility: visible; opacity: 1; }
-        .main-content { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; }
-        .gif-overlay {
-            display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-            background-color: rgba(19, 19, 20, 0.95); z-index: 50;
-            flex-direction: column; align-items: center; justify-content: center;
-            gap: 20px; padding: 24px;
-        }
-        .gif-overlay.active { display: flex; }
-        .gif-element { max-width: 85%; max-height: 70%; border-radius: 12px; border: 2px solid var(--accent-color); box-shadow: 0 8px 24px rgba(0,0,0,0.6); object-fit: contain; }
-        .gif-link { color: var(--accent-color); font-size: 16px; font-weight: 600; text-decoration: none; text-align: center; transition: opacity 0.2s; }
-        .gif-link:hover { text-decoration: underline; opacity: 0.9; }
-        .chat-container {
-            flex: 1; overflow-y: auto; padding: 20px; display: flex;
-            flex-direction: column; gap: 8px; max-width: 976px; width: 100%;
-            margin: 0 auto; padding-bottom: 10px; scroll-behavior: auto;
-        }
+        .history-item:hover .history-item-delete, .api-item:hover .api-action-btn { display: flex; }
+        .action-btn:hover, .copy-code-btn:hover, .collapse-code-btn:hover, .api-action-btn:hover { color: #fff; background: #2a2b2d; border-color: #80868b; }
+        .action-btn.copied, .copy-code-btn.copied { color: #a8c7fa; border-color: #a8c7fa; }
+        .collapse-code-btn svg { transition: transform 0.2s; }
+        .code-block-wrapper.collapsed .collapse-code-btn svg { transform: rotate(-90deg); }
+        .history-item-delete:hover, .api-action-btn.delete:hover, .action-btn.message-delete-btn:hover { color: #ff6b6b; background: rgba(255,107,107,0.15); border-color: #ff6b6b; }
+        .action-btn.message-regenerate-btn:hover, .action-btn.message-branch-btn:hover { color: var(--accent-color); border-color: var(--accent-color); background: rgba(168, 199, 250, 0.1); }
+
+        /* Chat Area & Messages */
+        .chat-container { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 976px; width: 100%; margin: 0 auto; padding-bottom: 10px; }
         .message { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; }
-        .message.user { align-self: stretch; background-color: var(--user-msg-bg); padding: 10px 14px; border-radius: 12px; }
-        .message.ai { align-self: stretch; width: 100%; padding: 6px 16px 6px 0; }
+        .message.user { background: var(--user-msg-bg); padding: 10px 14px; border-radius: 12px; }
+        .message.ai { padding: 6px 16px 6px 0; }
         .message-sender { font-size: 12px; color: #80868b; font-weight: bold; }
-        .message-actions {
-            position: sticky; align-self: flex-end; top: 44px; margin-right: 0px;
-            margin-bottom: -30px; display: none; gap: 4px; z-index: 15;
-        }
+        .message-actions { position: sticky; align-self: flex-end; top: 44px; margin-bottom: -30px; display: none; gap: 4px; z-index: 15; }
         .message:hover .message-actions { display: flex; }
-        .action-btn {
-            background-color: rgba(30, 31, 32, 0.85); border: 1px solid #3c4043;
-            color: #80868b; cursor: pointer; display: flex; align-items: center;
-            justify-content: center; width: 28px; height: 28px; border-radius: 6px;
-            transition: all 0.2s; backdrop-filter: blur(2px);
-        }
-        .action-btn:hover { color: #fff; background-color: #2a2b2d; border-color: #80868b; }
-        .action-btn.copied { color: #a8c7fa; border-color: #a8c7fa; }
-        .action-btn.message-delete-btn:hover { color: #ff6b6b; border-color: #ff6b6b; background-color: rgba(255, 107, 107, 0.1); }
-        .action-btn.message-regenerate-btn:hover { color: var(--accent-color); border-color: var(--accent-color); background-color: rgba(168, 199, 250, 0.1); }
-        .action-btn.message-branch-btn:hover { color: var(--accent-color); border-color: var(--accent-color); background-color: rgba(168, 199, 250, 0.1); }
         .message-text { line-height: 1.6; }
         .message-text:empty { display: none; }
         .message.user .message-text { white-space: pre-wrap; }
-        .message.ai .message-text { white-space: normal; }
-        .message-text p, .message-text ul, .message-text ol, .message-text blockquote, .message-text pre { margin-top: 0; margin-bottom: 8px; }
+        .message-text p, .message-text ul, .message-text ol, .message-text blockquote, .message-text pre { margin-bottom: 8px; }
         .message-text p:last-child, .message-text ul:last-child, .message-text ol:last-child, .message-text blockquote:last-child, .message-text pre:last-child { margin-bottom: 0; }
         .message-text strong { color: #fff; }
-        .message-text ul, .message-text ol { margin-left: 20px; padding-left: 0; }
-        .message-text li { margin-bottom: 4px; }
-        .message-text li p { display: inline; margin: 0; padding: 0; }
-        .message-text code {
-            font-family: "Fira Code", Consolas, Monaco, monospace;
-            background-color: #2d3139; padding: 2px 6px; border-radius: 4px;
-            font-size: 14px; color: #f07178;
-        }
-        .code-block-wrapper {
-            position: relative !important; display: block !important; width: 100% !important;
-            background-color: #0d0e11; border-radius: 8px; border: 1px solid #1a1c23;
-            margin-bottom: 8px !important;
-        }
-        .code-actions-container {
-            position: sticky !important; float: right; top: 8px !important; right: 8px !important;
-            margin-top: 8px; margin-right: 8px; margin-bottom: -30px;
-            display: flex; gap: 6px; z-index: 10;
-        }
-        .copy-code-btn, .run-code-btn {
-            background-color: rgba(30, 31, 32, 0.85); border: 1px solid #3c4043;
-            color: #80868b; cursor: pointer; display: flex; align-items: center;
-            justify-content: center; width: 28px; height: 28px; border-radius: 4px;
-            transition: all 0.2s; backdrop-filter: blur(2px);
-        }
-        .copy-code-btn:hover, .run-code-btn:hover { color: #fff; background-color: #2a2b2d; border-color: #80868b; }
-        .copy-code-btn.copied { color: #a8c7fa; border-color: #a8c7fa; }
-        .message-text pre { background-color: transparent; padding: 12px !important; margin: 0 !important; border: none; overflow-x: hidden; }
-        .message-text pre code {
-            background-color: transparent; padding: 0 !important; border-radius: 0;
-            color: #e3e3e3; font-size: 13px; display: block;
-            white-space: pre-wrap; word-wrap: break-word;
-        }
+        .message-text ul, .message-text ol { margin-left: 20px; }
+        .message-text code { font-family: monospace; background: #2d3139; padding: 2px 6px; border-radius: 4px; font-size: 14px; color: #f07178; }
+
+        /* Code Block Wrapper */
+        .code-block-wrapper { position: relative !important; width: 100% !important; background: #0d0e11; border-radius: 8px; border: 1px solid #1a1c23; margin-bottom: 8px !important; }
+        .code-actions-container { position: sticky !important; float: right; top: 8px !important; right: 8px !important; margin: 8px 8px -30px 0; display: flex; gap: 6px; z-index: 10; }
+        .message-text pre { background: transparent; padding: 12px !important; margin: 0 !important; border: none; }
+        .message-text pre code { background: transparent; padding: 0 !important; color: #e3e3e3; font-size: 13px; display: block; white-space: pre-wrap; word-wrap: break-word; }
+        .code-collapsed-label { display: none; padding: 12px; min-height: 44px; color: #c4c7c5; font-family: monospace; font-size: 13px; line-height: 20px; }
+        .code-block-wrapper.collapsed pre { display: none; }
+        .code-block-wrapper.collapsed .code-collapsed-label { display: block; }
         .message-timer { font-size: 11px; color: #80868b; margin-top: 4px; display: inline-block; }
-        .input-area-wrapper { background-color: var(--bg-color); padding: 10px 20px 20px 20px; width: 100%; }
-        .input-container {
-            max-width: 976px; width: 100%; margin: 0 auto;
-            background-color: var(--input-bg); border-radius: 26px;
-            padding: 10px 16px; display: flex; flex-direction: column;
-            gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            border: 1px solid #3c4043;
-        }
-        .right-panel {
-            width: 260px; background-color: var(--bg-color);
-            border-left: 1px solid #2d2f31; display: flex; flex-direction: column;
-            height: 100%; flex-shrink: 0; z-index: 100; user-select: none;
-        }
-        .model-selector-container { height: 33.33%; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; padding: 0 8px; }
-        .system-prompt-container { height: 33.33%; display: flex; flex-direction: column; border-top: 1px solid #2d2f31; padding-bottom: 8px; }
-        .sp-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 8px; }
-        .sp-item {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 8px 12px; border-radius: 8px; cursor: pointer;
-            color: #c4c7c5; font-size: 13.5px; transition: all 0.2s;
-            position: relative; min-height: 38px;
-        }
-        .sp-item:hover { background-color: #2a2b2d; color: #fff; }
-        .sp-item.active { background-color: #2d2f31; color: var(--accent-color); font-weight: 500; }
-        .sp-item-btn {
-            flex: 1; background: none; border: none; color: inherit;
-            text-align: left; font-size: 13.5px; cursor: pointer;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: inherit;
-        }
-        .sp-action-btn {
-            background: none; border: none; color: #80868b; cursor: pointer;
-            display: none; align-items: center; justify-content: center;
-            padding: 4px; border-radius: 4px; transition: all 0.2s;
-        }
-        .sp-item:hover .sp-action-btn { display: flex; }
-        .sp-action-btn:hover { color: #fff; background-color: rgba(255, 255, 255, 0.1); }
-        .sp-action-btn.delete:hover { color: #ff6b6b; background-color: rgba(255, 107, 107, 0.15); }
-        .sp-form {
-            display: flex; flex-direction: column; gap: 8px;
-            background-color: #282a2d; border: 1px solid #3c4043;
-            border-radius: 8px; padding: 10px; margin: 4px 8px;
-        }
-        .api-manager-container { height: 33.33%; display: flex; flex-direction: column; border-top: 1px solid #2d2f31; padding-bottom: 16px; }
-        .api-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 8px; }
-        .api-group-title { font-size: 11px; color: #80868b; text-transform: uppercase; font-weight: bold; margin: 8px 12px 4px 12px; }
-        .api-item {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 8px 12px; border-radius: 8px; cursor: pointer;
-            color: #c4c7c5; font-size: 13.5px; transition: all 0.2s;
-            position: relative; min-height: 38px;
-        }
-        .api-item:hover { background-color: #2a2b2d; color: #fff; }
-        .api-item.active { background-color: #2d2f31; color: var(--accent-color); font-weight: 500; }
-        .api-item-btn {
-            flex: 1; background: none; border: none; color: inherit;
-            text-align: left; font-size: 13.5px; cursor: pointer;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: inherit;
-        }
-        .api-action-btn {
-            background: none; border: none; color: #80868b; cursor: pointer;
-            display: none; align-items: center; justify-content: center;
-            padding: 4px; border-radius: 4px; transition: all 0.2s;
-        }
-        .api-item:hover .api-action-btn { display: flex; }
-        .api-action-btn:hover { color: #fff; background-color: rgba(255, 255, 255, 0.1); }
-        .api-action-btn.delete:hover { color: #ff6b6b; background-color: rgba(255, 107, 107, 0.15); }
-        .api-form {
-            display: flex; flex-direction: column; gap: 8px;
-            background-color: #282a2d; border: 1px solid #3c4043;
-            border-radius: 8px; padding: 10px; margin: 4px 8px;
-        }
-        .api-input, .sp-input {
-            width: 100%; background-color: var(--bg-color); border: 1px solid #3c4043;
-            color: var(--text-color); padding: 6px 10px; border-radius: 6px;
-            font-size: 12px; outline: none;
-        }
-        .sp-input-area { min-height: 60px; resize: vertical; font-family: inherit; }
-        .api-input:focus, .sp-input:focus { border-color: var(--accent-color); }
+
+        /* Inputs & Attachments */
+        .input-area-wrapper { background: var(--bg-color); padding: 10px 20px 20px; width: 100%; }
+        .input-container { max-width: 976px; width: 100%; margin: 0 auto; background: var(--input-bg); border-radius: 26px; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 1px solid #3c4043; }
+        .input-row { display: flex; align-items: flex-end; gap: 12px; }
+        #promptInput { flex: 1; background: none; border: none; color: var(--text-color); font-size: 16px; line-height: 24px; height: 24px; max-height: 150px; resize: none; outline: none; font-family: inherit; overflow-y: auto; }
+        
+        .attach-btn, .search-btn, .send-btn { background: none; border: none; color: var(--text-color); font-size: 24px; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.2s; }
+        .attach-btn:hover, .search-btn:hover { background: #3c4043; }
+        .search-btn { color: #80868b; }
+        .search-btn.active { color: var(--accent-color); background: rgba(168, 199, 250, 0.15); box-shadow: 0 0 4px rgba(168, 199, 250, 0.3); }
+        .send-btn { background: var(--text-color); color: var(--bg-color); font-size: 14px; }
+        .send-btn:hover { opacity: 0.9; }
+
+        /* Forms & Right Panel API */
+        .api-manager-container { flex: 1; display: flex; flex-direction: column; border-top: 1px solid #2d2f31; padding-bottom: 16px; }
+        .api-form { display: flex; flex-direction: column; gap: 8px; background: #282a2d; border: 1px solid #3c4043; border-radius: 8px; padding: 10px; margin: 4px 8px; }
+        .api-input { width: 100%; background: var(--bg-color); border: 1px solid #3c4043; color: var(--text-color); padding: 6px 10px; border-radius: 6px; font-size: 12px; outline: none; }
+        .api-input:focus { border-color: var(--accent-color); }
         .api-input.pulse-highlight { animation: pulseGlow 1.5s infinite ease-in-out; }
-        @keyframes pulseGlow {
-            0% { border-color: #3c4043; box-shadow: 0 0 0 0 rgba(168, 199, 250, 0); }
-            50% { border-color: var(--accent-color); box-shadow: 0 0 8px 1px rgba(168, 199, 250, 0.4); }
-            100% { border-color: #3c4043; box-shadow: 0 0 0 0 rgba(168, 199, 250, 0); }
-        }
-        .api-submit-btn, .sp-submit-btn {
-            background-color: var(--accent-color); color: #131314; border: none;
-            padding: 6px; border-radius: 6px; font-size: 12px;
-            font-weight: 600; cursor: pointer;
-        }
-        .api-add-container, .sp-add-container { padding: 8px 16px; position: relative; }
-        .api-add-trigger-btn, .sp-add-trigger-btn {
-            width: 100%; padding: 10px 16px; background-color: #282a2d;
-            border: 1px solid #3c4043; color: var(--text-color); border-radius: 20px;
-            cursor: pointer; font-size: 14px; font-weight: 500;
-            display: flex; align-items: center; justify-content: center; gap: 8px;
-            transition: all 0.2s;
-        }
-        .api-add-trigger-btn:hover, .sp-add-trigger-btn:hover { background-color: #3c4043; border-color: var(--accent-color); }
-        .api-dropdown-menu {
-            display: none; position: absolute; bottom: 110%; left: 16px; right: 16px;
-            background-color: #202124; border: 1px solid #3c4043; border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 100; overflow: hidden;
-        }
+        @keyframes pulseGlow { 0%, 100% { border-color: #3c4043; box-shadow: none; } 50% { border-color: var(--accent-color); box-shadow: 0 0 8px 1px rgba(168, 199, 250, 0.4); } }
+        .api-submit-btn { background: var(--accent-color); color: #131314; border: none; padding: 6px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .api-add-container { padding: 8px 16px; position: relative; }
+        .api-dropdown-menu { display: none; position: absolute; bottom: 110%; left: 16px; right: 16px; background: #202124; border: 1px solid #3c4043; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 100; overflow: hidden; }
         .api-dropdown-menu.show { display: block; }
-        .api-menu-item {
-            width: 100%; background: none; border: none; color: var(--text-color);
-            padding: 8px 12px; font-size: 12px; text-align: left; cursor: pointer;
-        }
-        .api-menu-item:hover { background-color: #2d2f31; }
-        .model-option {
-            display: flex; flex-direction: column; padding: 8px 12px; border-radius: 8px;
-            cursor: pointer; color: #c4c7c5; font-size: 13.5px;
-            transition: all 0.2s; position: relative;
-        }
-        .model-option:hover { background-color: #2a2b2d; color: #fff; }
-        .model-option.active { background-color: #2d2f31; color: var(--accent-color); font-weight: 500; }
-        .model-option-name { font-size: 13.5px; font-weight: inherit; }
-        .model-option-info { font-size: 11px; color: #80868b; margin-top: 2px; }
-        .model-option.active .model-option-info { color: #a8c7fa; }
+        .api-menu-item { width: 100%; background: none; border: none; color: var(--text-color); padding: 8px 12px; font-size: 12px; text-align: left; cursor: pointer; }
+        .api-menu-item:hover { background: #2d2f31; }
+
+        /* Attachments Previews & Thinking */
         .attachments-preview { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
         .attachments-preview:empty { display: none; }
-        .attachment-item {
-            width: 112px; height: 112px; border-radius: 8px; position: relative;
-            overflow: hidden; background-color: #1e1f20; border: 1px solid #3c4043;
-            flex-shrink: 0;
-        }
-        .attachment-item img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
-        .attachment-overlay {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity 0.2s;
-            pointer-events: none; display: flex; flex-direction: column;
-            justify-content: space-between; padding: 6px;
-        }
+        .attachment-item, .chat-attachment-img { width: 112px; height: 112px; border-radius: 8px; background: #1e1f20; border: 1px solid #3c4043; flex-shrink: 0; position: relative; overflow: hidden; }
+        .attachment-item img, .chat-attachment-img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
+        .attachment-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.2s; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 6px; }
         .attachment-item:hover .attachment-overlay { opacity: 1; }
-        .attachment-remove {
-            align-self: flex-end; background: rgba(30, 31, 32, 0.85);
-            color: #e3e3e3; border: 1px solid #80868b; border-radius: 50%;
-            width: 22px; height: 22px; display: flex; align-items: center;
-            justify-content: center; cursor: pointer; pointer-events: auto;
-            font-size: 14px; font-weight: bold; transition: all 0.2s;
-            line-height: 1; padding-bottom: 2px;
-        }
+        .attachment-remove { align-self: flex-end; background: rgba(30, 31, 32, 0.85); color: #e3e3e3; border: 1px solid #80868b; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; pointer-events: auto; }
         .attachment-remove:hover { background: rgba(255, 107, 107, 0.2); color: #ff6b6b; border-color: #ff6b6b; }
-        .attachment-name {
-            color: white; font-size: 11px; white-space: nowrap; overflow: hidden;
-            text-overflow: ellipsis; text-align: center; background: rgba(0, 0, 0, 0.6);
-            border-radius: 4px; padding: 4px 6px; margin-bottom: 2px; backdrop-filter: blur(2px);
-        }
+        .attachment-name { color: white; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; background: rgba(0, 0, 0, 0.6); border-radius: 4px; padding: 4px 6px; backdrop-filter: blur(2px); }
         .chat-attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-        .chat-attachment-img {
-            width: 112px; height: 112px; border-radius: 8px; object-fit: cover;
-            cursor: pointer; border: 1px solid #3c4043; display: block;
-        }
-        .input-row { display: flex; align-items: flex-end; gap: 12px; }
-        .attach-btn {
-            background: none; border: none; color: var(--text-color);
-            font-size: 24px; cursor: pointer; width: 36px; height: 36px;
-            display: flex; align-items: center; justify-content: center;
-            border-radius: 50%; transition: background-color 0.2s;
-        }
-        .attach-btn:hover { background-color: #3c4043; }
-        #promptInput {
-            flex: 1; background: none; border: none; color: var(--text-color);
-            font-size: 16px; line-height: 24px; height: 24px; max-height: 150px;
-            resize: none; outline: none; padding: 0 !important; margin: 6px 0 !important;
-            font-family: inherit; overflow-y: auto;
-        }
-        #promptInput::-webkit-scrollbar-track { background: var(--input-bg); border-radius: 26px; }
-        #promptInput::-webkit-scrollbar-thumb { background: #4f5357; border-radius: 4px; }
-        #promptInput { scrollbar-width: thin; scrollbar-color: #4f5357 var(--input-bg); }
-        .search-btn {
-            background: none; border: none; color: #80868b;
-            width: 36px; height: 36px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; transition: all 0.2s;
-        }
-        .search-btn:hover { background-color: #3c4043; color: var(--text-color); }
-        .search-btn.active { color: var(--accent-color); background-color: rgba(168, 199, 250, 0.15); box-shadow: 0 0 4px rgba(168, 199, 250, 0.3); }
-        .send-btn {
-            background-color: var(--text-color); color: var(--bg-color);
-            border: none; width: 36px; height: 36px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; font-size: 14px;
-            transition: opacity 0.2s, background-color 0.2s, color 0.2s;
-        }
-        .send-btn:hover { opacity: 0.9; }
-        .send-btn:disabled { background-color: #3c4043; color: #80868b; cursor: not-allowed; }
-        .drag-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: rgba(19, 19, 20, 0.85); display: none;
-            align-items: center; justify-content: center; z-index: 10000;
-            border: 3px dashed var(--accent-color); pointer-events: none;
-        }
-        .drag-overlay-text { font-size: 24px; color: var(--accent-color); }
-        .lightbox {
-            display: none; position: fixed; top: 0; left: 0;
-            width: 100vw; height: 100vh; background-color: rgba(0, 0, 0, 0.9);
-            z-index: 10000; overflow: auto;
-        }
+
+        .drag-overlay { position: fixed; inset: 0; background: rgba(19, 19, 20, 0.85); display: none; align-items: center; justify-content: center; z-index: 10000; border: 3px dashed var(--accent-color); pointer-events: none; color: var(--accent-color); font-size: 24px; }
+        .lightbox { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9); z-index: 10000; overflow: auto; }
         .lightbox.active { display: block; }
-        .lightbox-inner {
-            display: inline-flex; min-width: 100%; min-height: 100%;
-            align-items: center; justify-content: center; padding: 20px;
-        }
-        .lightbox img { display: block; margin: auto; }
-        .mobile-header {
-            display: none; align-items: center; justify-content: space-between;
-            padding: 0 8px; background-color: var(--bg-color);
-            border-bottom: 1px solid #2d2f31; height: 56px;
-            flex-shrink: 0; z-index: 120; gap: 6px;
-        }
-        .mobile-header-btn {
-            background-color: #282a2d; border: 1px solid #3c4043;
-            color: var(--text-color); cursor: pointer; display: flex;
-            align-items: center; justify-content: center; font-size: 12px;
-            font-weight: 500; border-radius: 18px; height: 36px;
-            flex: 1; max-width: 115px; transition: all 0.2s; white-space: nowrap;
-        }
-        .mobile-header-btn.active { background-color: var(--accent-color); color: #131314; border-color: var(--accent-color); }
-        .mobile-header-btn:not(.active):hover,
-        .mobile-header-btn:not(.active):active { color: var(--text-color); background-color: #3c4043; border-color: var(--accent-color); }
-        .mobile-overlay {
-            display: none; position: fixed; top: 0; left: 0;
-            width: 100vw; height: 100vh; background-color: rgba(0, 0, 0, 0.6);
-            z-index: 95; backdrop-filter: blur(2px);
-        }
-        .code-runner-overlay {
-            display: none; position: fixed; top: 0; left: 0;
-            width: 100vw; height: 100vh; background-color: #131314; z-index: 20000;
-        }
-        .code-runner-overlay.active { display: block; }
-        .code-runner-overlay iframe { width: 100%; height: 100%; border: none; background-color: #ffffff; }
-        .code-runner-close {
-            position: absolute; top: 16px; right: 16px; width: 32px; height: 32px;
-            background-color: rgba(30, 31, 32, 0.85); border: 1px solid #3c4043;
-            color: #e3e3e3; border-radius: 50%; font-size: 20px; line-height: 1;
-            cursor: pointer; display: flex; align-items: center; justify-content: center;
-            z-index: 20001; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.5);
-        }
-        .code-runner-close:hover { background-color: rgba(255, 107, 107, 0.2); color: #ff6b6b; border-color: #ff6b6b; }
-        .switch { position: relative; display: inline-block; width: 32px; height: 18px; }
-        .switch input { opacity: 0; width: 0; height: 0; }
-        .slider {
-            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
-            background-color: #3c4043; transition: .3s; border-radius: 18px;
-        }
-        .slider:before {
-            position: absolute; content: ""; height: 12px; width: 12px;
-            left: 3px; bottom: 3px; background-color: white;
-            transition: .3s; border-radius: 50%;
-        }
-        input:checked + .slider { background-color: var(--accent-color); }
-        input:checked + .slider:before { transform: translateX(14px); background-color: #131314; }
-        .thinking-details {
-            background-color: #1e1f20; border: 1px solid #3c4043; border-radius: 8px;
-            padding: 10px 14px; margin-bottom: 12px; font-size: 14px; width: 100%;
-        }
-        .thinking-summary {
-            font-weight: 500; color: #80868b; cursor: pointer;
-            user-select: none; outline: none; display: list-item;
-        }
+        .lightbox-inner { display: inline-flex; min-width: 100%; min-height: 100%; align-items: center; justify-content: center; padding: 20px; }
+        
+        .thinking-details { background: #1e1f20; border: 1px solid #3c4043; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
+        .thinking-summary { font-weight: 500; color: #80868b; cursor: pointer; }
         .thinking-summary:hover { color: var(--accent-color); }
-        .thinking-content {
-            margin-top: 10px; color: #c4c7c5; border-top: 1px dashed #3c4043;
-            padding-top: 10px; line-height: 1.6;
-        }
-        .scroll-nav-container {
-            position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
-            display: flex; flex-direction: column; gap: 12px; z-index: 150;
-            pointer-events: none;
-        }
-        .scroll-nav-btn {
-            pointer-events: auto; background-color: rgba(30, 31, 32, 0.85);
-            border: 1px solid #3c4043; color: #80868b; cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-            width: 36px; height: 36px; border-radius: 50%; transition: all 0.2s;
-            backdrop-filter: blur(2px); box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-            user-select: none;
-        }
-        .scroll-nav-btn:hover { color: #fff; background-color: #2a2b2d; border-color: var(--accent-color); }
+        .thinking-content { margin-top: 10px; color: #c4c7c5; border-top: 1px dashed #3c4043; padding-top: 10px; line-height: 1.6; }
+
+        .scroll-nav-container { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 12px; z-index: 150; pointer-events: none; }
+        .scroll-nav-btn { pointer-events: auto; display: flex; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #3c4043; background: rgba(30, 31, 32, 0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+
+        /* Mobile Layout */
+        .mobile-header { display: none; align-items: center; justify-content: space-between; padding: 0 8px; background: var(--bg-color); border-bottom: 1px solid #2d2f31; height: 56px; gap: 6px; z-index: 120; }
+        .mobile-header-btn { flex: 1; max-width: 130px; height: 36px; border-radius: 18px; font-size: 12px; }
+        .mobile-header-btn.active { background: var(--accent-color); color: #131314; border-color: var(--accent-color); }
+        .mobile-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 95; backdrop-filter: blur(2px); }
+
         @media (max-width: 768px) {
             .app-container { flex-direction: column; }
             .mobile-header { display: flex; order: 1; }
             .scroll-nav-container { display: none !important; }
-            .right-panel {
-                order: 2; width: 100% !important; height: 33.33vh !important;
-                border-left: none; border-bottom: 1px solid #2d2f31;
-                display: flex !important; flex-direction: row !important;
-                transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s, border-bottom 0.3s;
-                opacity: 1; pointer-events: auto; z-index: 90; background-color: var(--bg-color);
-            }
-            .right-panel.closed {
-                height: 0 !important; border-bottom: none !important;
-                opacity: 0 !important; pointer-events: none !important;
-            }
-            .api-manager-container, .model-selector-container, .system-prompt-container {
-                height: 100% !important; overflow-y: auto !important;
-                border-top: none !important; flex: 1 !important;
-            }
-            .api-manager-container { border-right: 1px solid #2d2f31 !important; padding-bottom: 8px !important; }
-            .right-panel.show-models-api .system-prompt-container { display: none !important; }
-            .right-panel.show-models-api .model-selector-container,
-            .right-panel.show-models-api .api-manager-container { display: flex !important; }
-            .right-panel.show-sys-prompt .model-selector-container,
-            .right-panel.show-sys-prompt .api-manager-container { display: none !important; }
-            .right-panel.show-sys-prompt .system-prompt-container {
-                display: flex !important; width: 100% !important; flex: 1 1 100% !important;
-            }
-            .main-content {
-                order: 3; flex: 1; display: flex; flex-direction: column;
-                height: auto; overflow: hidden; position: relative;
-            }
-            .sidebar {
-                position: fixed; left: 0; right: auto; top: 0; bottom: 0;
-                width: 280px; transform: translateX(-100%);
-                transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                box-shadow: 4px 0 15px rgba(0,0,0,0.5); z-index: 1000;
-                border-left: none; border-right: 1px solid #2d2f31;
-            }
+            .right-panel { order: 2; width: 100% !important; height: 33.33vh !important; border-left: none; border-bottom: 1px solid #2d2f31; flex-direction: row !important; transition: all 0.3s; z-index: 90; }
+            .right-panel.closed { height: 0 !important; border-bottom: none !important; opacity: 0 !important; pointer-events: none !important; }
+            .api-manager-container, .model-selector-container { height: 100% !important; border-top: none !important; flex: 1 !important; }
+            .api-manager-container { border-right: 1px solid #2d2f31 !important; }
+            .main-content { order: 3; flex: 1; height: auto; }
+            .sidebar { position: fixed; inset: 0 auto 0 0; width: 280px; transform: translateX(-100%); transition: transform 0.3s; z-index: 1000; }
             .sidebar.open { transform: translateX(0); }
             .mobile-overlay.active { display: block; }
-            .gif-overlay { position: absolute; top: 0; bottom: 0; left: 0; right: 0; height: 100%; z-index: 45; }
-            .gif-element { max-width: 80%; max-height: 45%; object-fit: contain; }
-            .gif-link { font-size: 11px; word-break: break-all; padding: 0 12px; }
-            .right-panel .right-panel-title { padding: 8px 12px; font-size: 10px; }
-            .model-option { padding: 6px 10px; }
-            .model-option-name { font-size: 12px; }
-            .model-option-info { font-size: 9px; }
-            .api-form, .sp-form { margin: 4px; padding: 6px; gap: 6px; }
-            .api-input, .sp-input { padding: 4px 8px; }
-            .api-submit-btn, .sp-submit-btn { padding: 4px; }
-            .api-add-container, .sp-add-container { padding: 4px 8px; }
-            .api-add-trigger-btn, .sp-add-trigger-btn { padding: 6px 12px; font-size: 12px; }
         }
         @media (max-width: 480px) {
             .input-area-wrapper { padding: 10px; }
             .input-container { padding: 8px 12px; border-radius: 20px; }
-            #promptInput { font-size: 15px; }
             .attach-btn, .search-btn, .send-btn { width: 32px; height: 32px; }
             .chat-container { padding: 12px; }
-            .message.ai { padding: 6px 12px 6px 0; }
-            .message.user { padding: 8px 12px; }
         }
     </style>
 </head>
 <body>
 
-    <div class="drag-overlay" id="dragOverlay">
-        <div class="drag-overlay-text">Drag & drop files here to attach</div>
-    </div>
-
-    <div class="lightbox" id="lightbox">
-        <div class="lightbox-inner">
-            <img id="lightboxImg" src="" alt="Full size view">
-        </div>
-    </div>
-
-    <div class="code-runner-overlay" id="codeRunnerOverlay">
-        <button class="code-runner-close" id="codeRunnerClose" title="Exit Fullscreen">&times;</button>
-        <iframe id="codeRunnerFrame" sandbox="allow-scripts allow-modals allow-same-origin allow-pointer-lock"></iframe>
-    </div>
-
+    <div class="drag-overlay" id="dragOverlay">Drag & drop files here to attach</div>
+    <div class="lightbox" id="lightbox"><div class="lightbox-inner"><img id="lightboxImg" src="" alt="Full view"></div></div>
     <div class="mobile-overlay" id="mobileOverlay"></div>
 
     <div class="app-container">
         <div class="mobile-header">
             <button class="mobile-header-btn" id="mobileSettingsBtn">Models/API</button>
-            <button class="mobile-header-btn" id="mobileSysPromptBtn">Sys Prompt</button>
             <button class="mobile-header-btn" id="mobileMenuBtn">Chats</button>
         </div>
 
         <div class="sidebar">
             <button class="new-chat-btn" id="newChatBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 New Chat
             </button>
             <div class="history-title">History</div>
             <div class="history-list" id="historyList"></div>
-            <div class="sidebar-footer">
-                <div class="info-container">
-                    <span class="info-icon">i</span>
-                    <span class="info-tooltip">History saves on your PC in IndexedDB(aichats)</span>
-                </div>
-            </div>
         </div>
 
         <div class="main-content">
             <div class="scroll-nav-container">
-                <button class="scroll-nav-btn" id="scrollUpBtn" title="Scroll Up to Message">▲</button>
-                <button class="scroll-nav-btn" id="scrollDownBtn" title="Scroll Down to Message">▼</button>
+                <button class="scroll-nav-btn" id="scrollUpBtn" title="Scroll Up">▲</button>
+                <button class="scroll-nav-btn" id="scrollDownBtn" title="Scroll Down">▼</button>
             </div>
-
-            <div class="gif-overlay" id="gifOverlay">
-                <img class="gif-element" src="gifs/gem.gif" alt="Guide">
-                <a href="https://aistudio.google.com/app/api-keys" target="_blank" rel="noopener noreferrer" class="gif-link">Get API here: https://aistudio.google.com/app/api-keys</a>
-            </div>
-
             <div class="chat-container" id="chatContainer"></div>
-
             <div class="input-area-wrapper">
                 <div class="input-container">
                     <div class="attachments-preview" id="attachmentsPreview"></div>
@@ -577,15 +212,9 @@
                         <button class="attach-btn" id="attachBtn" title="Attach files">+</button>
                         <input type="file" id="fileInput" multiple accept="image/*" style="display: none;">
                         <textarea id="promptInput" rows="1" placeholder="Anything" autocomplete="off"></textarea>
-
                         <button class="search-btn" id="searchBtn" title="Search the Web (Disabled)">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="10"></circle>
-                                <line x1="2" y1="12" x2="22" y2="12"></line>
-                                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-                            </svg>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                         </button>
-
                         <button class="send-btn" id="sendBtn" title="Send">▶</button>
                     </div>
                 </div>
@@ -593,892 +222,196 @@
         </div>
 
         <div class="right-panel">
-            <div class="model-selector-container" id="modelSelectContainer">
-                <div class="right-panel-title">Models</div>
-                <div class="model-option" data-value="gemini-3.5-flash" data-provider="gemini">
-                    <div class="model-option-name">Gemini 3.5 Flash</div>
-                    <div class="model-option-info">20 | Best for coding</div>
-                </div>
-                <div class="model-option" data-value="gemini-3.1-flash-lite-preview" data-provider="gemini">
-                    <div class="model-option-name">Gemini 3.1 Flash Lite</div>
-                    <div class="model-option-info">500 | Very fast</div>
-                </div>
-                <div class="model-option" data-value="gemini-3-flash-preview" data-provider="gemini">
-                    <div class="model-option-name">Gemini 3 Flash</div>
-                    <div class="model-option-info">20</div>
-                </div>
-                <div class="model-option" data-value="gemini-2.5-flash" data-provider="gemini">
-                    <div class="model-option-name">Gemini 2.5 Flash</div>
-                    <div class="model-option-info">20</div>
-                </div>
-                <div class="model-option" data-value="gemma-4-31b-it" data-provider="gemini">
-                    <div class="model-option-name">Gemma 4 31B</div>
-                    <div class="model-option-info">1500 | Very slow</div>
-                </div>
-                <div class="model-option" data-value="qwen/qwen3.8-27b" data-provider="groq">
-                    <div class="model-option-name">Qwen 3.8 27B (Groq)</div>
-                    <div class="model-option-info">Groq | Reasoning, 131K</div>
-                </div>
-                <div class="model-option" data-value="qwen/qwen3-32b" data-provider="groq">
-                    <div class="model-option-name">Qwen 3 32B (Groq)</div>
-                    <div class="model-option-info">Groq | Reasoning</div>
-                </div>
-                <div class="model-option" data-value="llama-3.3-70b-versatile" data-provider="groq">
-                    <div class="model-option-name">Llama 3.3 70B (Groq)</div>
-                    <div class="model-option-info">Groq | Fast</div>
-                </div>
-            </div>
-
-            <div class="system-prompt-container">
-                <div class="right-panel-title-row">
-                    <div class="right-panel-title">System prompt</div>
-                    <label class="switch" title="Enable/Disable System Prompt">
-                        <input type="checkbox" id="systemPromptToggle">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-                <div class="sp-list" id="spList"></div>
-                <div class="sp-add-container">
-                    <button class="sp-add-trigger-btn" id="spAddTriggerBtn">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="12" y1="5" x2="12" y2="19"></line>
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                        </svg>
-                        Add
-                    </button>
-                </div>
-            </div>
-
+            <div class="model-selector-container" id="modelSelectContainer"></div>
             <div class="api-manager-container">
                 <div class="right-panel-title">API Keys</div>
                 <div class="api-list" id="apiList"></div>
                 <div class="api-add-container">
                     <button class="api-add-trigger-btn" id="apiAddTriggerBtn">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="12" y1="5" x2="12" y2="19"></line>
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                        </svg>
-                        Add API
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Add API
                     </button>
                     <div class="api-dropdown-menu" id="apiDropdownMenu">
                         <button class="api-menu-item" id="addGeminiBtn">Gemini</button>
-                        <button class="api-menu-item" id="addGroqBtn">Groq</button>
+                        <button class="api-menu-item" id="addGrokBtn">Grok / Groq</button>
+                        <button class="api-menu-item" id="addOpenRouterBtn">OpenRouter</button>
+                        <button class="api-menu-item" id="addModelScopeBtn">ModelScope</button>
+                        <button class="api-menu-item" id="addCloudflareBtn">Cloudflare</button>
+                        <button class="api-menu-item" id="addHuggingFaceBtn">Hugging Face</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
+    <script src="models.js"></script>
+
     <script>
         const WORKER_URL = 'https://ai.enoxy.workers.dev';
+        const DB_NAME = 'aichats', DB_VERSION = 2, STORE_NAME = 'chats', SP_STORE_NAME = 'system_prompts';
+        let db = null, attachedFiles = [], dragCounter = 0, currentChatId = null, isSearchEnabled = false, currentAbortController = null, isGenerating = false;
 
-        const chatContainer = document.getElementById('chatContainer');
-        const promptInput = document.getElementById('promptInput');
-        const sendBtn = document.getElementById('sendBtn');
-        const searchBtn = document.getElementById('searchBtn');
-        const fileInput = document.getElementById('fileInput');
-        const attachBtn = document.getElementById('attachBtn');
-        const attachmentsPreview = document.getElementById('attachmentsPreview');
-        const dragOverlay = document.getElementById('dragOverlay');
-        const newChatBtn = document.getElementById('newChatBtn');
-        const historyList = document.getElementById('historyList');
-        const lightbox = document.getElementById('lightbox');
-        const lightboxImg = document.getElementById('lightboxImg');
-        const modelOptions = document.querySelectorAll('.model-option');
-
-        const apiList = document.getElementById('apiList');
-        const apiAddTriggerBtn = document.getElementById('apiAddTriggerBtn');
-        const apiDropdownMenu = document.getElementById('apiDropdownMenu');
-        const addGeminiBtn = document.getElementById('addGeminiBtn');
-        const addGroqBtn = document.getElementById('addGroqBtn');
-        const gifOverlay = document.getElementById('gifOverlay');
-
-        const codeRunnerOverlay = document.getElementById('codeRunnerOverlay');
-        const codeRunnerClose = document.getElementById('codeRunnerClose');
-        const codeRunnerFrame = document.getElementById('codeRunnerFrame');
-
-        const mobileMenuBtn = document.getElementById('mobileMenuBtn');
-        const mobileSettingsBtn = document.getElementById('mobileSettingsBtn');
-        const mobileSysPromptBtn = document.getElementById('mobileSysPromptBtn');
-        const mobileOverlay = document.getElementById('mobileOverlay');
-        const sidebar = document.querySelector('.sidebar');
-        const rightPanel = document.querySelector('.right-panel');
-
-        const spList = document.getElementById('spList');
-        const spAddTriggerBtn = document.getElementById('spAddTriggerBtn');
-        const systemPromptToggle = document.getElementById('systemPromptToggle');
-
-        const scrollUpBtn = document.getElementById('scrollUpBtn');
-        const scrollDownBtn = document.getElementById('scrollDownBtn');
-
-        let attachedFiles = [];
-        let dragCounter = 0;
-        let currentChatId = null;
-        let isSearchEnabled = false;
-        let selectedModel = 'gemini-3.5-flash';
-        let selectedProvider = 'gemini';
-
-        let savedApis = [];
-        let selectedApiId = null;
-        let editingApiId = null;
-        let currentApiFormType = 'gemini';
-
-        let systemPrompts = [];
-        let selectedSpId = null;
-        let isSystemPromptEnabled = false;
-        let editingSpId = null;
-        let isSpFormActive = false;
-
-        let isGeminiHovered = false;
-        let isApiFormActive = false;
-
-        let currentAbortController = null;
-        let isGenerating = false;
-
-        const DB_NAME = 'aichats';
-        const DB_VERSION = 2;
-        const STORE_NAME = 'chats';
-        const SP_STORE_NAME = 'system_prompts';
-        let db = null;
-
-        // ==== Автоопределение типа ключа по префиксу ====
-        function detectKeyType(key) {
-            const k = (key || '').trim();
-            if (k.startsWith('gsk_')) return 'groq';
-            if (k.startsWith('xai-')) return 'groq'; // на случай xAI, но пойдёт как groq-тип
-            return 'gemini';
-        }
-
-        // ==== Миграция старых API без поля type ====
-        function migrateApis() {
-            let changed = false;
-            savedApis.forEach(api => {
-                if (!api.type) {
-                    api.type = detectKeyType(api.key);
-                    changed = true;
-                }
-            });
-            if (changed) saveApisToStorage();
-        }
+        const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.querySelector('.right-panel'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn');
 
         function initDB() {
             return new Promise((resolve, reject) => {
-                const request = indexedDB.open(DB_NAME, DB_VERSION);
-                request.onerror = (e) => reject(e);
-                request.onsuccess = (e) => { db = e.target.result; resolve(db); };
-                request.onupgradeneeded = (e) => {
+                const req = indexedDB.open(DB_NAME, DB_VERSION);
+                req.onerror = e => reject(e);
+                req.onsuccess = e => resolve(db = e.target.result);
+                req.onupgradeneeded = e => {
                     const database = e.target.result;
                     if (!database.objectStoreNames.contains(STORE_NAME)) database.createObjectStore(STORE_NAME, { keyPath: 'id' });
                     if (!database.objectStoreNames.contains(SP_STORE_NAME)) database.createObjectStore(SP_STORE_NAME, { keyPath: 'id' });
                 };
             });
         }
-        function getAllChats() {
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_NAME, 'readonly');
-                const request = tx.objectStore(STORE_NAME).getAll();
-                request.onsuccess = () => {
-                    const chats = request.result || [];
-                    chats.sort((a, b) => b.createdAt - a.createdAt);
-                    resolve(chats);
-                };
-                request.onerror = (e) => reject(e);
-            });
-        }
-        function saveChat(chat) {
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_NAME, 'readwrite');
-                const request = tx.objectStore(STORE_NAME).put(chat);
-                request.onsuccess = () => resolve();
-                request.onerror = (e) => reject(e);
-            });
-        }
-        function getChat(id) {
-            return new Promise((resolve, reject) => {
-                if (!id) return resolve(null);
-                const tx = db.transaction(STORE_NAME, 'readonly');
-                const request = tx.objectStore(STORE_NAME).get(id);
-                request.onsuccess = () => resolve(request.result || null);
-                request.onerror = (e) => reject(e);
-            });
-        }
-        function deleteChatFromDB(id) {
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_NAME, 'readwrite');
-                const request = tx.objectStore(STORE_NAME).delete(id);
-                request.onsuccess = () => resolve();
-                request.onerror = (e) => reject(e);
-            });
-        }
-        function getAllPromptsFromDB() {
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(SP_STORE_NAME, 'readonly');
-                const request = tx.objectStore(SP_STORE_NAME).getAll();
-                request.onsuccess = () => resolve(request.result || []);
-                request.onerror = (e) => reject(e);
-            });
-        }
-        function savePromptToDB(promptObj) {
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(SP_STORE_NAME, 'readwrite');
-                const request = tx.objectStore(SP_STORE_NAME).put(promptObj);
-                request.onsuccess = () => resolve();
-                request.onerror = (e) => reject(e);
-            });
-        }
-        function deletePromptFromDB(id) {
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(SP_STORE_NAME, 'readwrite');
-                const request = tx.objectStore(SP_STORE_NAME).delete(id);
-                request.onsuccess = () => resolve();
-                request.onerror = (e) => reject(e);
-            });
-        }
 
-        function loadApisFromStorage() {
-            try {
-                savedApis = JSON.parse(localStorage.getItem('saved_apis')) || [];
-                selectedApiId = localStorage.getItem('selected_api_id') || null;
-            } catch(e) {
-                savedApis = []; selectedApiId = null;
-            }
-        }
-        function saveApisToStorage() {
-            localStorage.setItem('saved_apis', JSON.stringify(savedApis));
-            if (selectedApiId) localStorage.setItem('selected_api_id', selectedApiId);
-            else localStorage.removeItem('selected_api_id');
-        }
+        const dbOp = (store, mode, cb) => new Promise((resolve, reject) => {
+            const tx = db.transaction(store, mode);
+            const req = cb(tx.objectStore(store));
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = e => reject(e);
+        });
 
-        function parseUrlKey() {
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.has('k')) {
-                const kVal = urlParams.get('k');
-                if (kVal.startsWith('gem')) {
-                    const xxStr = kVal.substring(3, 5);
-                    const nameLen = parseInt(xxStr, 10);
-                    if (!isNaN(nameLen)) {
-                        const name = kVal.substring(5, 5 + nameLen);
-                        const key = kVal.substring(5 + nameLen);
-                        if (key) addOrUpdateApi(name || 'Imported API', key);
+        const getAllChats = () => dbOp(STORE_NAME, 'readonly', s => s.getAll()).then(c => (c || []).sort((a,b) => b.createdAt - a.createdAt));
+        const saveChat = chat => dbOp(STORE_NAME, 'readwrite', s => s.put(chat));
+        const getChat = id => id ? dbOp(STORE_NAME, 'readonly', s => s.get(id)) : Promise.resolve(null);
+        const deleteChatFromDB = id => dbOp(STORE_NAME, 'readwrite', s => s.delete(id));
+
+        marked.use({
+            renderer: {
+                code(code, lang) {
+                    const text = (typeof code === 'object' ? code.text : code) || '';
+                    const language = (typeof code === 'object' ? code.lang : lang) || 'code';
+                    let hl = escapeHTML(text.trim());
+                    if (typeof hljs !== 'undefined') {
+                        try { hl = hljs.getLanguage(language) ? hljs.highlight(text.trim(), { language }).value : hljs.highlightAuto(text.trim()).value; } catch(e){}
                     }
+                    return `<div class="code-block-wrapper"><div class="code-actions-container"><button class="collapse-code-btn" title="Collapse code"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button><button class="copy-code-btn" title="Copy code"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div><div class="code-collapsed-label">${escapeHTML(language)}</div><pre><code class="language-${language}">${hl}</code></pre></div>`;
+                },
+                image(href, title, text) {
+                    const src = typeof href === 'object' ? href.href : href;
+                    return `<img src="${src}" alt="${escapeHTML(text||'')}" class="clickable-image" style="max-width:100%;max-height:500px;border-radius:8px;margin-top:8px;display:block;border:1px solid #3c4043;">`;
                 }
-                window.history.replaceState({}, document.title, window.location.pathname);
-            }
-        }
-
-        function addOrUpdateApi(name, key) {
-            const trimmedKey = key.trim();
-            const exists = savedApis.find(item => item.key === trimmedKey);
-            if (!exists) {
-                const newId = Date.now().toString();
-                savedApis.push({
-                    id: newId,
-                    type: detectKeyType(trimmedKey),
-                    name: name.trim(),
-                    key: trimmedKey
-                });
-                selectedApiId = newId;
-            } else {
-                selectedApiId = exists.id;
-            }
-            saveApisToStorage();
-            renderApiManager();
-        }
-
-        function updateGifOverlayVisibility() {
-            if (isGeminiHovered || isApiFormActive) gifOverlay.classList.add('active');
-            else gifOverlay.classList.remove('active');
-        }
-
-        // ==== System prompt ====
-        function renderSystemPromptManager(showForm = false, prefillName = '', prefillPrompt = '') {
-            spList.innerHTML = '';
-            isSpFormActive = showForm;
-            if (showForm) {
-                const form = document.createElement('div');
-                form.className = 'sp-form';
-                form.innerHTML = `
-                    <textarea class="sp-input sp-input-area" id="spFormPrompt" placeholder="System prompt text">${escapeHTML(prefillPrompt)}</textarea>
-                    <input type="text" class="sp-input" id="spFormName" placeholder="Name(optional)" value="${escapeHTML(prefillName)}">
-                `;
-                spList.appendChild(form);
-                spAddTriggerBtn.textContent = 'Save';
-            } else {
-                systemPrompts.forEach(item => {
-                    const div = document.createElement('div');
-                    div.className = `sp-item ${item.id === selectedSpId ? 'active' : ''}`;
-                    div.setAttribute('title', item.prompt);
-                    div.innerHTML = `
-                        <button class="sp-item-btn" title="${escapeHTML(item.prompt)}">${escapeHTML(item.name)}</button>
-                        <button class="sp-action-btn edit" title="Edit Prompt">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                            </svg>
-                        </button>
-                        <button class="sp-action-btn delete" title="Delete Prompt">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <polyline points="3 6 5 6 21 6"></polyline>
-                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                            </svg>
-                        </button>
-                    `;
-                    div.querySelector('.sp-item-btn').addEventListener('click', () => {
-                        selectedSpId = item.id;
-                        localStorage.setItem('selected_sp_id', selectedSpId);
-                        renderSystemPromptManager();
-                    });
-                    div.querySelector('.sp-action-btn.edit').addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        editingSpId = item.id;
-                        renderSystemPromptManager(true, item.name, item.prompt);
-                    });
-                    div.querySelector('.sp-action-btn.delete').addEventListener('click', async (e) => {
-                        e.stopPropagation();
-                        await deletePromptFromDB(item.id);
-                        systemPrompts = systemPrompts.filter(p => p.id !== item.id);
-                        if (selectedSpId === item.id) {
-                            selectedSpId = systemPrompts.length > 0 ? systemPrompts[0].id : null;
-                            if (selectedSpId) localStorage.setItem('selected_sp_id', selectedSpId);
-                            else localStorage.removeItem('selected_sp_id');
-                        }
-                        renderSystemPromptManager();
-                    });
-                    spList.appendChild(div);
-                });
-                spAddTriggerBtn.innerHTML = `
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    Add
-                `;
-            }
-        }
-
-        spAddTriggerBtn.addEventListener('click', async () => {
-            if (isSpFormActive) {
-                const promptVal = document.getElementById('spFormPrompt').value.trim();
-                let nameVal = document.getElementById('spFormName').value.trim();
-                if (!promptVal) {
-                    editingSpId = null;
-                    renderSystemPromptManager(false);
-                    return;
-                }
-                if (!nameVal) {
-                    if (editingSpId) {
-                        const original = systemPrompts.find(p => p.id === editingSpId);
-                        nameVal = original ? original.name : `SP_${systemPrompts.length + 1}`;
-                    } else nameVal = `SP_${systemPrompts.length + 1}`;
-                }
-                if (editingSpId) {
-                    const target = systemPrompts.find(p => p.id === editingSpId);
-                    if (target) { target.name = nameVal; target.prompt = promptVal; await savePromptToDB(target); }
-                    editingSpId = null;
-                } else {
-                    const newId = Date.now().toString();
-                    const newSp = { id: newId, name: nameVal, prompt: promptVal };
-                    systemPrompts.push(newSp);
-                    selectedSpId = newId;
-                    localStorage.setItem('selected_sp_id', selectedSpId);
-                    await savePromptToDB(newSp);
-                }
-                renderSystemPromptManager(false);
-            } else {
-                editingSpId = null;
-                renderSystemPromptManager(true);
             }
         });
 
-        systemPromptToggle.addEventListener('change', (e) => {
-            isSystemPromptEnabled = e.target.checked;
-            localStorage.setItem('system_prompt_enabled', isSystemPromptEnabled ? 'true' : 'false');
-        });
-
-        // ==== API Manager ====
-        function renderApiManager(showForm = false, prefillName = '', prefillKey = '', type = 'gemini') {
-            apiList.innerHTML = '';
-            if (savedApis.length === 0 && !showForm) showForm = true;
-            isApiFormActive = showForm;
-            updateGifOverlayVisibility();
-
-            if (showForm) {
-                currentApiFormType = type;
-                const form = document.createElement('div');
-                form.className = 'api-form';
-                const isBlinking = savedApis.length === 0 ? 'pulse-highlight' : '';
-                const placeholder = type === 'groq' ? 'Paste Groq API key (gsk_...)' : 'Paste Gemini API key';
-
-                form.innerHTML = `
-                    <input type="text" class="api-input ${isBlinking}" id="apiFormKey" placeholder="${placeholder}" value="${escapeHTML(prefillKey)}">
-                    <input type="text" class="api-input" id="apiFormName" placeholder="API name(optional)" value="${escapeHTML(prefillName)}">
-                    <button class="api-submit-btn" id="apiFormSubmit">${editingApiId ? 'Save' : 'Add'}</button>
-                `;
-                form.querySelector('#apiFormSubmit').addEventListener('click', () => {
-                    const keyVal = form.querySelector('#apiFormKey').value.trim();
-                    let nameVal = form.querySelector('#apiFormName').value.trim();
-                    if (!keyVal) return;
-                    if (!nameVal) {
-                        if (editingApiId) {
-                            const original = savedApis.find(a => a.id === editingApiId);
-                            nameVal = original ? original.name : `API_${savedApis.length + 1}`;
-                        } else nameVal = `API_${savedApis.length + 1}`;
-                    }
-
-                    // Автоопределение типа по ключу — важное улучшение
-                    const detectedType = detectKeyType(keyVal);
-
-                    if (editingApiId) {
-                        const target = savedApis.find(a => a.id === editingApiId);
-                        if (target) {
-                            target.name = nameVal;
-                            target.key = keyVal;
-                            target.type = detectedType; // пересчитываем тип
-                        }
-                        editingApiId = null;
-                    } else {
-                        const newId = Date.now().toString();
-                        savedApis.push({
-                            id: newId,
-                            type: detectedType,
-                            name: nameVal,
-                            key: keyVal
-                        });
-                        selectedApiId = newId;
-                        // Автоматически переключаем модель на совместимую с типом
-                        switchModelForProvider(detectedType);
-                    }
-                    saveApisToStorage();
-                    renderApiManager();
-                    if (savedApis.length === 1) setRightPanelClosedState(false);
-                });
-                apiList.appendChild(form);
-            } else {
-                const groups = {};
-                savedApis.forEach(api => {
-                    const t = api.type || 'gemini';
-                    if (!groups[t]) groups[t] = [];
-                    groups[t].push(api);
-                });
-                const typeLabels = { gemini: 'Gemini', groq: 'Groq' };
-
-                Object.keys(groups).forEach(typeKey => {
-                    if (groups[typeKey].length === 0) return;
-                    const title = document.createElement('div');
-                    title.className = 'api-group-title';
-                    title.textContent = typeLabels[typeKey] || typeKey;
-                    apiList.appendChild(title);
-
-                    groups[typeKey].forEach(item => {
-                        const div = document.createElement('div');
-                        div.className = `api-item ${item.id === selectedApiId ? 'active' : ''}`;
-                        div.innerHTML = `
-                            <button class="api-item-btn" title="${escapeHTML(item.name)}">${escapeHTML(item.name)}</button>
-                            <button class="api-action-btn share" title="Copy share link">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <circle cx="18" cy="5" r="3"></circle>
-                                    <circle cx="6" cy="12" r="3"></circle>
-                                    <circle cx="18" cy="19" r="3"></circle>
-                                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                                </svg>
-                            </button>
-                            <button class="api-action-btn edit" title="Edit API">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                    <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                                </svg>
-                            </button>
-                            <button class="api-action-btn delete" title="Delete API">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="3 6 5 6 21 6"></polyline>
-                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                </svg>
-                            </button>
-                        `;
-
-                        div.querySelector('.api-item-btn').addEventListener('click', () => {
-                            selectedApiId = item.id;
-                            saveApisToStorage();
-                            // Автопереключение модели под тип ключа
-                            switchModelForProvider(item.type || 'gemini');
-                            renderApiManager();
-                        });
-
-                        div.querySelector('.api-action-btn.share').addEventListener('click', async (e) => {
-                            e.stopPropagation();
-                            const lenStr = String(item.name.length).padStart(2, '0');
-                            const param = `gem${lenStr}${item.name}${item.key}`;
-                            const fullUrl = `${window.location.origin}${window.location.pathname}?k=${param}`;
-                            try {
-                                await navigator.clipboard.writeText(fullUrl);
-                                const b = div.querySelector('.api-action-btn.share');
-                                b.style.color = 'var(--accent-color)';
-                                setTimeout(() => b.style.color = '', 1500);
-                            } catch (err) { console.error(err); }
-                        });
-
-                        div.querySelector('.api-action-btn.edit').addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            editingApiId = item.id;
-                            renderApiManager(true, item.name, item.key, item.type || 'gemini');
-                        });
-
-                        div.querySelector('.api-action-btn.delete').addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            savedApis = savedApis.filter(a => a.id !== item.id);
-                            if (selectedApiId === item.id) {
-                                selectedApiId = savedApis.length > 0 ? savedApis[0].id : null;
-                            }
-                            saveApisToStorage();
-                            renderApiManager();
-                            if (savedApis.length === 0) setRightPanelClosedState(false);
-                        });
-
-                        apiList.appendChild(div);
-                    });
-                });
-            }
-        }
-
-        // Автопереключение модели под провайдер
-        function switchModelForProvider(provider) {
-            if (provider === selectedProvider) return;
-            const firstModel = document.querySelector(`.model-option[data-provider="${provider}"]`);
-            if (firstModel) {
-                selectModel(firstModel.getAttribute('data-value'), provider);
-            }
-        }
-
-        apiAddTriggerBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            apiDropdownMenu.classList.toggle('show');
-        });
-        document.addEventListener('click', () => apiDropdownMenu.classList.remove('show'));
-
-        addGeminiBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            apiDropdownMenu.classList.remove('show');
-            editingApiId = null;
-            renderApiManager(true, '', '', 'gemini');
-        });
-        addGroqBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            apiDropdownMenu.classList.remove('show');
-            editingApiId = null;
-            renderApiManager(true, '', '', 'groq');
-        });
-        addGeminiBtn.addEventListener('mouseenter', () => { isGeminiHovered = true; updateGifOverlayVisibility(); });
-        addGeminiBtn.addEventListener('mouseleave', () => { isGeminiHovered = false; updateGifOverlayVisibility(); });
-
-        function getActiveApiKey() {
-            if (!selectedApiId) return null;
-            const target = savedApis.find(a => a.id === selectedApiId);
-            return target ? target.key : null;
-        }
-        function getActiveApi() {
-            if (!selectedApiId) return null;
-            const target = savedApis.find(a => a.id === selectedApiId);
-            if (target && !target.type) target.type = detectKeyType(target.key);
-            return target || null;
-        }
-        function getActiveSystemPrompt() {
-            if (!isSystemPromptEnabled || !selectedSpId) return null;
-            const target = systemPrompts.find(p => p.id === selectedSpId);
-            return target ? target.prompt : null;
-        }
-
-        function selectModel(modelValue, provider = 'gemini') {
-            selectedModel = modelValue;
-            selectedProvider = provider;
-            localStorage.setItem('selectedModel', modelValue);
-            localStorage.setItem('selectedProvider', provider);
-            modelOptions.forEach(opt => {
-                if (opt.getAttribute('data-value') === modelValue) opt.classList.add('active');
-                else opt.classList.remove('active');
-            });
-        }
-
-        modelOptions.forEach(opt => {
-            opt.addEventListener('click', () => {
-                const val = opt.getAttribute('data-value');
-                const prov = opt.getAttribute('data-provider') || 'gemini';
-                selectModel(val, prov);
-            });
-        });
-
-        const renderer = {
-            code(codeOrToken, infostring) {
-                let codeText = '';
-                let lang = 'code';
-                if (codeOrToken && typeof codeOrToken === 'object') codeText = codeOrToken.text || '';
-                else codeText = codeOrToken || '';
-                codeText = codeText.trim();
-                lang = (codeOrToken && typeof codeOrToken === 'object' ? codeOrToken.lang : infostring) || 'code';
-                let highlightedCode = codeText;
-                if (typeof hljs !== 'undefined') {
-                    try {
-                        if (lang && hljs.getLanguage(lang)) highlightedCode = hljs.highlight(codeText, { language: lang }).value;
-                        else highlightedCode = hljs.highlightAuto(codeText).value;
-                    } catch (e) { highlightedCode = escapeHTML(codeText); }
-                } else highlightedCode = escapeHTML(codeText);
-                const normalizedLang = lang.toLowerCase();
-                const isRunnable = ['html', 'htm', 'javascript', 'js', 'svg', 'xml', 'css'].includes(normalizedLang);
-                const runBtnHtml = isRunnable ? `
-                    <button class="run-code-btn" type="button" title="Run code">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                        </svg>
-                    </button>` : '';
-                return `<div class="code-block-wrapper">
-                    <div class="code-actions-container">
-                        ${runBtnHtml}
-                        <button class="copy-code-btn" type="button" title="Copy code">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                            </svg>
-                        </button>
-                    </div>
-                    <pre><code class="language-${lang}">${highlightedCode}</code></pre>
-                </div>`;
-            },
-            image(href, title, text) {
-                let src = href, altText = text, titleText = title;
-                if (href && typeof href === 'object') {
-                    src = href.href || ''; altText = href.text || ''; titleText = href.title || '';
-                }
-                return `<img src="${src}" alt="${escapeHTML(altText || '')}" title="${escapeHTML(titleText || '')}" class="clickable-image" style="max-width: 100%; max-height: 500px; border-radius: 8px; margin-top: 8px; display: block; border: 1px solid #3c4043;">`;
+        document.onclick = (e) => {
+            if (e.target.classList.contains('clickable-image')) {
+                lightboxImg.src = e.target.src; lightbox.classList.add('active');
+            } else if (lightbox.classList.contains('active')) {
+                lightbox.classList.remove('active'); lightboxImg.src = '';
             }
         };
-        marked.use({ renderer });
 
-        document.addEventListener('click', (e) => {
-            if (e.target.classList.contains('clickable-image')) {
-                lightboxImg.src = e.target.src;
-                lightbox.classList.add('active');
-            } else if (lightbox.classList.contains('active')) {
-                lightbox.classList.remove('active');
-                lightboxImg.src = '';
-            }
-        });
-
-        function runCodeInFullscreen(code, className) {
-            let htmlContent = '';
-            const isJS = className.includes('language-javascript') || className.includes('language-js');
-            const isCSS = className.includes('language-css');
-            const isSVG = className.includes('language-svg') || className.includes('language-xml');
-            if (isJS) {
-                htmlContent = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>JS</title><style>body { font-family: sans-serif; padding: 20px; background-color: #fff; color: #000; }</style></head><body><div id="console-output"></div><script>const output = document.getElementById('console-output');const log = console.log;console.log = (...args) => {log(...args);const div = document.createElement('div');div.textContent = args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ');output.appendChild(div);};try { ${code} } catch (err) { document.body.innerHTML = '<h3 style="color:red">Error:</h3><pre>' + err.toString() + '</pre>'; }<\/script></body></html>`;
-            } else if (isCSS) {
-                htmlContent = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>${code}</style></head><body><p style="padding: 20px; font-family: sans-serif;">CSS Applied:</p><div style="padding: 20px;"><h1>Header h1</h1><button>Button</button></div></body></html>`;
-            } else if (isSVG) {
-                htmlContent = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>body { margin: 0; display: flex; align-items: center; justify-content: center; height: 100vh; background-color: #f0f2f5; } svg { max-width: 90%; max-height: 90%; }</style></head><body>${code}</body></html>`;
-            } else htmlContent = code;
-            codeRunnerOverlay.classList.add('active');
-            const iframeDoc = codeRunnerFrame.contentDocument || codeRunnerFrame.contentWindow.document;
-            iframeDoc.open(); iframeDoc.write(htmlContent); iframeDoc.close();
-        }
-
-        codeRunnerClose.addEventListener('click', () => {
-            codeRunnerOverlay.classList.remove('active');
-            codeRunnerFrame.src = 'about:blank';
-        });
-
-        chatContainer.addEventListener('click', async (e) => {
-            const runCodeBtn = e.target.closest('.run-code-btn');
-            if (runCodeBtn) {
-                const wrapper = runCodeBtn.closest('.code-block-wrapper');
-                const codeElement = wrapper.querySelector('pre code');
-                if (codeElement) runCodeInFullscreen(codeElement.innerText, codeElement.className);
+        chatContainer.onclick = async (e) => {
+            const btnCopyCode = e.target.closest('.copy-code-btn');
+            if (btnCopyCode) {
+                const code = btnCopyCode.closest('.code-block-wrapper').querySelector('pre code')?.textContent;
+                if (code) { await navigator.clipboard.writeText(code); btnCopyCode.classList.add('copied'); setTimeout(() => btnCopyCode.classList.remove('copied'), 2000); }
                 return;
             }
-            const copyCodeBtn = e.target.closest('.copy-code-btn');
-            if (copyCodeBtn) {
-                const wrapper = copyCodeBtn.closest('.code-block-wrapper');
-                const codeElement = wrapper.querySelector('pre code');
-                if (codeElement) {
-                    try {
-                        await navigator.clipboard.writeText(codeElement.innerText);
-                        copyCodeBtn.classList.add('copied');
-                        setTimeout(() => copyCodeBtn.classList.remove('copied'), 2000);
-                    } catch (err) { console.error(err); }
-                }
+            const btnCollapseCode = e.target.closest('.collapse-code-btn');
+            if (btnCollapseCode) {
+                const wrapper = btnCollapseCode.closest('.code-block-wrapper');
+                wrapper.classList.toggle('collapsed');
+                btnCollapseCode.title = wrapper.classList.contains('collapsed') ? 'Expand code' : 'Collapse code';
                 return;
             }
-            const copyMsgBtn = e.target.closest('.message-copy-btn');
-            if (copyMsgBtn) {
-                const messageEl = copyMsgBtn.closest('.message');
-                const msgId = messageEl.getAttribute('data-id');
-                if (msgId && currentChatId) {
-                    try {
-                        const chat = await getChat(currentChatId);
-                        const msgObj = chat?.messages.find(m => m.id === msgId);
-                        const textToCopy = msgObj ? msgObj.displayText : messageEl.querySelector('.answer-content')?.innerText;
-                        await navigator.clipboard.writeText(textToCopy || '');
-                        copyMsgBtn.classList.add('copied');
-                        setTimeout(() => copyMsgBtn.classList.remove('copied'), 2000);
-                    } catch (err) { console.error(err); }
-                }
+            const btnCopy = e.target.closest('.message-copy-btn');
+            if (btnCopy) {
+                const msgEl = btnCopy.closest('.message');
+                const chat = await getChat(currentChatId);
+                const txt = chat?.messages.find(m => m.id === msgEl.dataset.id)?.displayText || msgEl.querySelector('.answer-content')?.innerText;
+                await navigator.clipboard.writeText(txt || ''); btnCopy.classList.add('copied'); setTimeout(() => btnCopy.classList.remove('copied'), 2000);
                 return;
             }
-            const branchMsgBtn = e.target.closest('.message-branch-btn');
-            if (branchMsgBtn) {
-                const msgId = branchMsgBtn.closest('.message').getAttribute('data-id');
-                if (msgId) await branchFromMessage(msgId);
-                return;
-            }
-            const regenMsgBtn = e.target.closest('.message-regenerate-btn');
-            if (regenMsgBtn) {
-                const msgId = regenMsgBtn.closest('.message').getAttribute('data-id');
-                if (msgId) await regenerateFromMessage(msgId);
-                return;
-            }
-            const deleteMsgBtn = e.target.closest('.message-delete-btn');
-            if (deleteMsgBtn) {
-                const msgId = deleteMsgBtn.closest('.message').getAttribute('data-id');
-                if (msgId) await deleteMessage(msgId);
-            }
-        });
+            const btnBranch = e.target.closest('.message-branch-btn');
+            if (btnBranch) return branchFromMessage(btnBranch.closest('.message').dataset.id);
+            const btnRegen = e.target.closest('.message-regenerate-btn');
+            if (btnRegen) return regenerateFromMessage(btnRegen.closest('.message').dataset.id);
+            const btnDelete = e.target.closest('.message-delete-btn');
+            if (btnDelete) return deleteMessage(btnDelete.closest('.message').dataset.id);
+        };
 
         function adjustInputHeight() {
-            if (!promptInput.value) { promptInput.style.height = '24px'; return; }
-            promptInput.style.height = 'auto';
-            const newHeight = promptInput.scrollHeight;
-            promptInput.style.height = (newHeight < 24 ? 24 : newHeight) + 'px';
+            promptInput.style.height = promptInput.value ? Math.max(24, promptInput.scrollHeight) + 'px' : '24px';
         }
-        promptInput.addEventListener('input', adjustInputHeight);
 
-        attachBtn.addEventListener('click', () => fileInput.click());
-        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+        promptInput.oninput = adjustInputHeight;
+        attachBtn.onclick = () => fileInput.click();
+        fileInput.onchange = e => handleFiles(e.target.files);
 
-        window.addEventListener('dragenter', (e) => { e.preventDefault(); dragCounter++; dragOverlay.style.display = 'flex'; });
-        window.addEventListener('dragleave', (e) => {
-            e.preventDefault(); dragCounter--;
-            if (dragCounter <= 0) { dragCounter = 0; dragOverlay.style.display = 'none'; }
-        });
-        window.addEventListener('dragover', (e) => e.preventDefault());
-        window.addEventListener('drop', (e) => {
-            e.preventDefault(); dragCounter = 0; dragOverlay.style.display = 'none';
-            if (e.dataTransfer.files) handleFiles(e.dataTransfer.files);
-        });
-        window.addEventListener('paste', (e) => {
-            const items = e.clipboardData?.items;
-            if (!items) return;
-            const files = [];
-            for (let i = 0; i < items.length; i++) {
-                if (items[i].kind === 'file') {
-                    const file = items[i].getAsFile();
-                    if (file) files.push(file);
-                }
-            }
-            if (files.length > 0) handleFiles(files);
-        });
+        window.ondragenter = e => { e.preventDefault(); dragCounter++; dragOverlay.style.display = 'flex'; };
+        window.ondragleave = e => { e.preventDefault(); if (--dragCounter <= 0) { dragCounter = 0; dragOverlay.style.display = 'none'; } };
+        window.ondragover = e => e.preventDefault();
+        window.ondrop = e => { e.preventDefault(); dragCounter = 0; dragOverlay.style.display = 'none'; if (e.dataTransfer.files) handleFiles(e.dataTransfer.files); };
+        window.onpaste = e => {
+            const files = Array.from(e.clipboardData?.items || []).filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+            if (files.length) handleFiles(files);
+        };
 
         async function handleFiles(files) {
             for (let file of files) {
                 try {
                     const base64Data = await fileToBase64(file);
                     attachedFiles.push({ name: file.name, mimeType: file.type || 'application/octet-stream', base64Data });
-                } catch (error) { console.error('File reading error:', error); }
+                } catch(err) { console.error(err); }
             }
             renderAttachments();
         }
-        function fileToBase64(file) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.readAsDataURL(file);
-                reader.onload = () => resolve(reader.result.split(',')[1]);
-                reader.onerror = error => reject(error);
-            });
-        }
-        function renderAttachments() {
-            attachmentsPreview.innerHTML = '';
-            attachedFiles.forEach((file, index) => {
-                const item = document.createElement('div');
-                item.className = 'attachment-item';
-                const imgSrc = `data:${file.mimeType};base64,${file.base64Data}`;
-                item.innerHTML = `
-                    <img src="${imgSrc}" class="clickable-image" alt="attachment">
-                    <div class="attachment-overlay">
-                        <div class="attachment-remove" onclick="removeAttachment(${index})" title="Remove">&times;</div>
-                        <div class="attachment-name" title="${escapeHTML(file.name)}">${escapeHTML(file.name)}</div>
-                    </div>`;
-                attachmentsPreview.appendChild(item);
-            });
-        }
-        window.removeAttachment = function(index) { attachedFiles.splice(index, 1); renderAttachments(); };
 
-        function getChatTitle(prompt) {
-            if (!prompt) return 'Attachment';
-            const words = prompt.trim().split(/\s+/);
-            let title = words.slice(0, 5).join(' ');
-            if (words.length > 5) title += '...';
-            return title;
+        const fileToBase64 = file => new Promise((res, rej) => {
+            const r = new FileReader(); r.readAsDataURL(file);
+            r.onload = () => res(r.result.split(',')[1]); r.onerror = rej;
+        });
+
+        function renderAttachments() {
+            attachmentsPreview.innerHTML = attachedFiles.map((file, i) => `
+                <div class="attachment-item">
+                    <img src="data:${file.mimeType};base64,${file.base64Data}" class="clickable-image">
+                    <div class="attachment-overlay">
+                        <div class="attachment-remove" onclick="removeAttachment(${i})" title="Remove">&times;</div>
+                        <div class="attachment-name" title="${escapeHTML(file.name)}">${escapeHTML(file.name)}</div>
+                    </div>
+                </div>`).join('');
         }
-        function formatTime(seconds) {
-            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
-            const s = (seconds % 60).toString().padStart(2, '0');
-            return `${m}:${s}`;
-        }
-        function clearAllTimers() { document.querySelectorAll('.message-timer').forEach(el => el.remove()); }
-        function isUserAtBottom() {
-            const threshold = 150;
-            return (chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight) <= threshold;
-        }
+        window.removeAttachment = i => { attachedFiles.splice(i, 1); renderAttachments(); };
+
+        const getChatTitle = prompt => prompt ? prompt.trim().split(/\s+/).slice(0, 5).join(' ') + (prompt.trim().split(/\s+/).length > 5 ? '...' : '') : 'Attachment';
+        const formatTime = s => `${Math.floor(s/60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`;
+        const clearAllTimers = () => document.querySelectorAll('.message-timer').forEach(el => el.remove());
+        const isUserAtBottom = () => (chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight) <= 150;
+
         function setGeneratingState(generating) {
             isGenerating = generating;
-            if (generating) {
-                sendBtn.innerHTML = '■'; sendBtn.title = 'Stop generation';
-                sendBtn.style.backgroundColor = '#ff6b6b'; sendBtn.style.color = '#131314';
-            } else {
-                sendBtn.innerHTML = '▶'; sendBtn.title = 'Send';
-                sendBtn.style.backgroundColor = ''; sendBtn.style.color = '';
-            }
+            sendBtn.innerHTML = generating ? '■' : '▶';
+            sendBtn.title = generating ? 'Stop generation' : 'Send';
+            sendBtn.style.backgroundColor = generating ? '#ff6b6b' : '';
+            sendBtn.style.color = generating ? '#131314' : '';
         }
-        function stopGeneration() { if (currentAbortController) currentAbortController.abort(); }
 
-        // ==== Парсер одного чанка SSE ====
-        function extractChunk(parsed, provider) {
-            if (provider === 'groq') {
-                const delta = parsed.choices?.[0]?.delta || {};
-                return {
-                    text: delta.content || '',
-                    thought: delta.reasoning || delta.reasoning_content || ''
-                };
-            }
-            const part = parsed.candidates?.[0]?.content?.parts?.[0];
-            const t = part?.text || '';
-            if (part?.thought === true) return { text: '', thought: t };
-            return { text: t, thought: '' };
-        }
+        function stopGeneration() { if (currentAbortController) currentAbortController.abort(); }
 
         async function requestAIResponse(chatId, modelVal, aiMsgId, aiMessageElement, useWebSearch = false) {
             let seconds = 0;
             const timerEl = aiMessageElement.querySelector('.message-timer');
             if (timerEl) timerEl.textContent = '00:00';
-            const timerInterval = setInterval(() => {
-                seconds++;
-                if (timerEl) timerEl.textContent = formatTime(seconds);
-            }, 1000);
+            const timerInterval = setInterval(() => { seconds++; if (timerEl) timerEl.textContent = formatTime(seconds); }, 1000);
 
-            let accumulatedAnswer = "";
-            let accumulatedThought = "";
-            const providerForRequest = selectedProvider;
-
+            let accumulatedAnswer = "", accumulatedThought = "", accumulatedReasoningDetails = [];
             try {
-                const activeKey = getActiveApiKey();
-                if (!activeKey) {
-                    clearInterval(timerInterval);
-                    if (timerEl) timerEl.remove();
-                    aiMessageElement.querySelector('.message-text').textContent = 'Error: Please add and select an API key first.';
-                    setGeneratingState(false);
-                    return;
+                const activeApiObj = getActiveApiObject();
+                if (!activeApiObj?.key) {
+                    clearInterval(timerInterval); if (timerEl) timerEl.remove();
+                    aiMessageElement.querySelector('.message-text').textContent = 'Error: Please add and select a valid API key first.';
+                    return setGeneratingState(false);
                 }
 
                 const chat = await getChat(chatId);
-                const apiContents = (chat ? chat.messages : []).map(m => ({ role: m.role, parts: m.parts }));
-                const activeSystemPrompt = getActiveSystemPrompt();
+                const apiContents = (chat?.messages || []).map(m => ({ role: m.role, parts: m.parts, reasoningDetails: m.reasoningDetails }));
+
+                const modelEntry = AVAILABLE_MODELS.find(m => m.id === modelVal);
+                const apiModelId = modelEntry?.modelId || modelVal;
 
                 currentAbortController = new AbortController();
                 setGeneratingState(true);
@@ -1486,143 +419,92 @@
                 const response = await fetch(WORKER_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: apiContents,
-                        model: modelVal,
-                        webSearch: useWebSearch,
-                        key: activeKey,
-                        systemPrompt: activeSystemPrompt,
-                        provider: providerForRequest
-                    }),
+                    body: JSON.stringify({ contents: apiContents, model: apiModelId, webSearch: useWebSearch, key: activeApiObj.key, apiType: activeApiObj.type || 'gemini', accountId: activeApiObj.accountId || '' }),
                     signal: currentAbortController.signal
                 });
 
                 const textNode = aiMessageElement.querySelector('.message-text');
-
                 if (!response.ok) {
-                    clearInterval(timerInterval);
-                    if (timerEl) timerEl.remove();
-                    let errorMessage = "Failed to get response.";
-                    const contentType = response.headers.get("content-type");
-                    if (contentType && contentType.includes("application/json")) {
-                        const data = await response.json();
-                        errorMessage = data.error || errorMessage;
-                    } else {
-                        const rawText = await response.text().catch(() => "");
-                        if (rawText.includes("error code: 524")) {
-                            errorMessage = "Cloudflare Timeout (524). The server took too long to respond.";
-                        } else {
-                            errorMessage = `Server Error (${response.status}): ${response.statusText || 'Unknown'}`;
-                        }
-                    }
-                    textNode.textContent = `Error: ${errorMessage}`;
-                    setGeneratingState(false);
-                    return;
+                    clearInterval(timerInterval); if (timerEl) timerEl.remove();
+                    const rawText = await response.text().catch(() => "");
+                    let serverError = "", provider = "";
+                    try {
+                        const parsedErr = JSON.parse(rawText);
+                        const errObj = parsedErr.error;
+                        serverError = (typeof errObj === 'string' ? errObj : errObj?.message) || parsedErr.message || "";
+                        provider = parsedErr.provider ? ` [${parsedErr.provider}]` : "";
+                    } catch (e) {}
+                    if (!serverError && rawText.includes("524")) serverError = "Cloudflare Timeout (524)";
+                    if (!serverError) serverError = (rawText && rawText.length <= 300) ? rawText : (response.statusText || 'Server Error');
+                    textNode.textContent = `Error ${response.status}${provider}: ${serverError}`;
+                    return setGeneratingState(false);
                 }
 
-                textNode.innerHTML = `
-                    <details class="thinking-details" style="display: none;" open>
-                        <summary class="thinking-summary">Thinking</summary>
-                        <div class="thinking-content"></div>
-                    </details>
-                    <div class="answer-content"></div>
-                `;
+                textNode.innerHTML = `<details class="thinking-details" style="display:none;" open><summary class="thinking-summary">Thinking</summary><div class="thinking-content"></div></details><div class="answer-content"></div>`;
+                const thinkingDetails = textNode.querySelector('.thinking-details'), thinkingWrapper = textNode.querySelector('.thinking-content'), answerWrapper = textNode.querySelector('.answer-content');
 
-                const thinkingDetails = textNode.querySelector('.thinking-details');
-                const thinkingWrapper = textNode.querySelector('.thinking-content');
-                const answerWrapper = textNode.querySelector('.answer-content');
-
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
+                const reader = response.body.getReader(), decoder = new TextDecoder();
                 let buffer = "";
-
-                const handleChunk = (textChunk, thoughtChunk) => {
-                    if (!textChunk && !thoughtChunk) return;
-                    const wasAtBottom = isUserAtBottom();
-                    if (thoughtChunk) {
-                        accumulatedThought += thoughtChunk;
-                        thinkingDetails.style.display = 'block';
-                        thinkingWrapper.innerHTML = marked.parse(accumulatedThought.replace(/\n{3,}/g, '\n\n'));
-                    }
-                    if (textChunk) {
-                        accumulatedAnswer += textChunk;
-                        answerWrapper.innerHTML = marked.parse(accumulatedAnswer.replace(/\n{3,}/g, '\n\n'));
-                    }
-                    textNode.querySelectorAll('p').forEach(p => {
-                        if (!p.textContent.trim() && !p.innerHTML.trim()) p.remove();
-                    });
-                    if (wasAtBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
-                };
 
                 while (true) {
                     const { value, done } = await reader.read();
                     if (done) break;
                     buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split("\n");
-                    buffer = lines.pop();
+                    const lines = buffer.split("\n"); buffer = lines.pop();
+
                     for (const line of lines) {
                         const trimmed = line.trim();
-                        if (!trimmed.startsWith("data:")) continue;
-                        const jsonStr = trimmed.substring(5).trim();
-                        if (!jsonStr || jsonStr === '[DONE]') continue;
-                        try {
-                            const parsed = JSON.parse(jsonStr);
-                            const { text, thought } = extractChunk(parsed, providerForRequest);
-                            handleChunk(text, thought);
-                        } catch (e) { /* ignore */ }
-                    }
-                }
+                        if (trimmed.startsWith("data:")) {
+                            const jsonStr = trimmed.substring(5).trim();
+                            if (jsonStr && jsonStr !== '[DONE]') {
+                                try {
+                                    const parsed = JSON.parse(jsonStr);
+                                    let textChunk = "", isThought = false;
+                                    const choice = parsed.choices?.[0];
+                                    if (choice?.delta) {
+                                        const delta = choice.delta;
+                                        if (Array.isArray(delta.reasoning_details)) accumulatedReasoningDetails.push(...delta.reasoning_details);
+                                        textChunk = delta.content || delta.reasoning_content || delta.reasoning || delta.thought || "";
+                                        if (delta.reasoning_content || delta.reasoning || delta.thought) isThought = true;
+                                    } else if (parsed.candidates?.[0]?.content?.parts?.[0]) {
+                                        const part = parsed.candidates[0].content.parts[0];
+                                        textChunk = part.text || ""; isThought = part.thought === true;
+                                    } else if (typeof parsed.response === 'string') {
+                                        textChunk = parsed.response;
+                                    } else if (choice?.message?.content) {
+                                        textChunk = choice.message.content;
+                                    }
 
-                if (buffer) {
-                    const trimmed = buffer.trim();
-                    if (trimmed.startsWith("data:")) {
-                        const jsonStr = trimmed.substring(5).trim();
-                        if (jsonStr && jsonStr !== '[DONE]') {
-                            try {
-                                const parsed = JSON.parse(jsonStr);
-                                const { text, thought } = extractChunk(parsed, providerForRequest);
-                                handleChunk(text, thought);
-                            } catch (e) {}
+                                    if (textChunk) {
+                                        const wasAtBottom = isUserAtBottom();
+                                        if (isThought) {
+                                            accumulatedThought += textChunk; thinkingDetails.style.display = 'block';
+                                            thinkingWrapper.innerHTML = marked.parse(accumulatedThought.replace(/\n{3,}/g, '\n\n'));
+                                        } else {
+                                            accumulatedAnswer += textChunk;
+                                            answerWrapper.innerHTML = marked.parse(accumulatedAnswer.replace(/\n{3,}/g, '\n\n'));
+                                        }
+                                        if (wasAtBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
+                                    }
+                                } catch (e) {}
+                            }
                         }
                     }
                 }
-
                 if (thinkingDetails && accumulatedThought) thinkingDetails.removeAttribute('open');
-                if (!accumulatedAnswer) {
-                    answerWrapper.textContent = 'Received empty response.';
-                    accumulatedAnswer = 'Received empty response.';
-                }
-
+                if (!accumulatedAnswer) accumulatedAnswer = answerWrapper.textContent = 'Received empty response.';
             } catch (error) {
-                const answerWrapper = aiMessageElement.querySelector('.answer-content');
-                if (error.name === 'AbortError') {
-                    if (!accumulatedAnswer && !accumulatedThought) {
-                        if (answerWrapper) answerWrapper.textContent = 'Generation stopped.';
-                        else aiMessageElement.querySelector('.message-text').textContent = 'Generation stopped.';
-                        accumulatedAnswer = 'Generation stopped.';
-                    }
-                } else {
-                    if (answerWrapper) answerWrapper.innerHTML = `Network error: ${error.message}`;
-                    else aiMessageElement.querySelector('.message-text').innerHTML = `Network error: ${error.message}`;
-                }
+                const answerWrapper = aiMessageElement.querySelector('.answer-content') || aiMessageElement.querySelector('.message-text');
+                answerWrapper.textContent = error.name === 'AbortError' ? 'Generation stopped.' : `Network error: ${error.message}`;
+                if (error.name === 'AbortError') accumulatedAnswer = 'Generation stopped.';
             } finally {
-                clearInterval(timerInterval);
-                setGeneratingState(false);
+                clearInterval(timerInterval); setGeneratingState(false);
                 if (accumulatedAnswer || accumulatedThought) {
-                    const aiMsgObj = {
-                        id: aiMsgId, role: 'model',
-                        parts: [{ text: accumulatedAnswer }],
-                        displayText: accumulatedAnswer,
-                        thoughtText: accumulatedThought
-                    };
+                    const aiMsgObj = { id: aiMsgId, role: 'model', parts: [{ text: accumulatedAnswer }], displayText: accumulatedAnswer, thoughtText: accumulatedThought, reasoningDetails: accumulatedReasoningDetails.length ? accumulatedReasoningDetails : undefined };
                     const updatedChat = await getChat(chatId);
                     if (updatedChat) {
-                        const exists = updatedChat.messages.some(m => m.id === aiMsgId);
-                        if (!exists) updatedChat.messages.push(aiMsgObj);
-                        else {
-                            const idx = updatedChat.messages.findIndex(m => m.id === aiMsgId);
-                            updatedChat.messages[idx] = aiMsgObj;
-                        }
+                        const idx = updatedChat.messages.findIndex(m => m.id === aiMsgId);
+                        if (idx !== -1) updatedChat.messages[idx] = aiMsgObj; else updatedChat.messages.push(aiMsgObj);
                         await saveChat(updatedChat);
                     }
                 }
@@ -1631,44 +513,26 @@
         }
 
         async function sendMessage() {
-            if (isGenerating) { stopGeneration(); return; }
-            const prompt = promptInput.value.trim();
-            const model = selectedModel;
-            if (!prompt && attachedFiles.length === 0) return;
+            if (isGenerating) return stopGeneration();
+            const prompt = promptInput.value.trim(), model = selectedModel;
+            if (!prompt && !attachedFiles.length) return;
 
-            const activeKey = getActiveApiKey();
-            if (!activeKey) {
-                alert('Please add and select an API key in the bottom right panel first.');
-                return;
-            }
-            const activeApi = getActiveApi();
-            if (activeApi && (activeApi.type || 'gemini') !== selectedProvider) {
-                alert(`The selected API key is of type "${activeApi.type}", but the chosen model requires a "${selectedProvider}" key.`);
-                return;
-            }
+            const activeApiObj = getActiveApiObject();
+            if (!activeApiObj?.key) return alert('Please add and select an API key in the bottom right panel first.');
+            const requiredType = getRequiredApiTypeForModel(model);
+            if ((activeApiObj.type || 'gemini') !== requiredType) return alert(`This model requires a ${API_TYPES[requiredType].label} API key. Add one via "Add API".`);
 
             clearAllTimers();
-            const userTextToShow = prompt;
-            const userMsgId = Date.now().toString();
-            const parts = [];
-            if (prompt) parts.push({ text: prompt });
-            const currentPayloadFiles = [...attachedFiles];
-            currentPayloadFiles.forEach(file => {
-                parts.push({ inlineData: { mimeType: file.mimeType, data: file.base64Data } });
-            });
+            const userTextToShow = prompt, userMsgId = Date.now().toString();
+            const parts = prompt ? [{ text: prompt }] : [];
+            attachedFiles.forEach(file => parts.push({ inlineData: { mimeType: file.mimeType, data: file.base64Data } }));
 
             const userMsgObj = { id: userMsgId, role: 'user', parts, displayText: userTextToShow };
             let isFirstMessage = false;
 
             if (!currentChatId) {
-                isFirstMessage = true;
-                currentChatId = Date.now().toString();
-                const chatTitle = getChatTitle(prompt);
-                const newChat = {
-                    id: currentChatId, title: chatTitle, model, provider: selectedProvider,
-                    createdAt: Date.now(), messages: [userMsgObj]
-                };
-                await saveChat(newChat);
+                isFirstMessage = true; currentChatId = Date.now().toString();
+                await saveChat({ id: currentChatId, title: getChatTitle(prompt), model, createdAt: Date.now(), messages: [userMsgObj] });
                 localStorage.setItem('active_chat_id', currentChatId);
             } else {
                 const chat = await getChat(currentChatId);
@@ -1676,12 +540,9 @@
             }
 
             appendMessage('User', userTextToShow, 'user', userMsgId, parts);
-            promptInput.value = '';
-            adjustInputHeight();
-            attachedFiles = [];
-            renderAttachments();
-            if (isFirstMessage) await loadHistory();
+            promptInput.value = ''; adjustInputHeight(); attachedFiles = []; renderAttachments();
 
+            if (isFirstMessage) await loadHistory();
             const aiMsgId = (Date.now() + 1).toString();
             const aiMessageElement = appendMessage('', '', 'ai', aiMsgId);
             await requestAIResponse(currentChatId, model, aiMsgId, aiMessageElement, isSearchEnabled);
@@ -1689,115 +550,68 @@
 
         function appendMessage(sender, text, type, msgId, parts = [], thoughtText = "") {
             const msg = document.createElement('div');
-            msg.className = `message ${type}`;
-            msg.setAttribute('data-id', msgId);
+            msg.className = `message ${type}`; msg.setAttribute('data-id', msgId);
             const isUser = type === 'user';
-            let contentHTML = "";
-            if (isUser) {
-                contentHTML = `<div class="message-text">${escapeHTML(text)}</div>`;
-            } else {
-                const thoughtsHTML = thoughtText ? `
-                    <details class="thinking-details">
-                        <summary class="thinking-summary">Thinking</summary>
-                        <div class="thinking-content">${marked.parse(thoughtText)}</div>
-                    </details>` : '';
-                contentHTML = `<div class="message-text">${thoughtsHTML}<div class="answer-content">${text}</div></div>`;
-            }
-            const senderLabelHTML = isUser ? `<span class="message-sender">${sender}</span>` : '';
+            
+            const contentHTML = isUser ? `<div class="message-text">${escapeHTML(text)}</div>` : 
+                `<div class="message-text">${thoughtText ? `<details class="thinking-details"><summary class="thinking-summary">Thinking</summary><div class="thinking-content">${marked.parse(thoughtText)}</div></details>` : ''}<div class="answer-content">${text}</div></div>`;
+
             let attachmentsHTML = '';
-            if (parts && parts.length > 0) {
-                const inlineDatas = parts.filter(p => p.inlineData);
-                if (inlineDatas.length > 0) {
-                    attachmentsHTML = '<div class="chat-attachments">';
-                    inlineDatas.forEach(p => {
-                        const src = `data:${p.inlineData.mimeType};base64,${p.inlineData.data}`;
-                        attachmentsHTML += `<img src="${src}" class="chat-attachment-img clickable-image" alt="Attachment">`;
-                    });
-                    attachmentsHTML += '</div>';
-                }
+            const inlineDatas = (parts || []).filter(p => p.inlineData);
+            if (inlineDatas.length) {
+                attachmentsHTML = `<div class="chat-attachments">${inlineDatas.map(p => `<img src="data:${p.inlineData.mimeType};base64,${p.inlineData.data}" class="chat-attachment-img clickable-image">`).join('')}</div>`;
             }
+
             msg.innerHTML = `
                 <div class="message-actions">
-                    <button class="action-btn message-copy-btn" type="button" title="Copy message">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                    </button>
-                    <button class="action-btn message-branch-btn" type="button" title="Branch from here">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>
-                    </button>
-                    <button class="action-btn message-regenerate-btn" type="button" title="Regenerate from here">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-                    </button>
-                    <button class="action-btn message-delete-btn" type="button" title="Delete message">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                    </button>
+                    <button class="action-btn message-copy-btn" title="Copy"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                    <button class="action-btn message-branch-btn" title="Branch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>
+                    <button class="action-btn message-regenerate-btn" title="Regenerate"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+                    <button class="action-btn message-delete-btn" title="Delete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
                 </div>
-                ${senderLabelHTML}
-                ${contentHTML}
-                ${attachmentsHTML}
-                ${type === 'ai' ? '<div class="message-timer"></div>' : ''}
-            `;
-            chatContainer.appendChild(msg);
-            chatContainer.scrollTop = chatContainer.scrollHeight;
+                ${isUser ? `<span class="message-sender">${sender}</span>` : ''}
+                ${contentHTML}${attachmentsHTML}
+                ${type === 'ai' ? '<div class="message-timer"></div>' : ''}`;
+            chatContainer.appendChild(msg); chatContainer.scrollTop = chatContainer.scrollHeight;
             return msg;
         }
 
-        function escapeHTML(str) {
-            if (typeof str !== 'string') return '';
-            return str.replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
-        }
+        function escapeHTML(str) { return typeof str === 'string' ? str.replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t)) : ''; }
 
         function startNewChat() {
-            currentChatId = null;
-            localStorage.removeItem('active_chat_id');
-            chatContainer.innerHTML = '';
-            attachedFiles = [];
-            renderAttachments();
-            document.querySelectorAll('.history-item').forEach(item => item.classList.remove('active'));
-            closeMobilePanels();
-            adjustInputHeight();
+            currentChatId = null; localStorage.removeItem('active_chat_id'); chatContainer.innerHTML = '';
+            attachedFiles = []; renderAttachments(); document.querySelectorAll('.history-item').forEach(i => i.classList.remove('active'));
+            closeMobilePanels(); adjustInputHeight();
         }
 
         async function loadHistory() {
             historyList.innerHTML = '';
             const chats = await getAllChats();
-            chats.forEach(chat => {
-                const item = document.createElement('div');
-                item.className = 'history-item';
-                if (chat.id === currentChatId) item.classList.add('active');
-                item.setAttribute('data-id', chat.id);
-                item.addEventListener('click', () => restoreChat(chat.id));
-                item.innerHTML = `
+            historyList.innerHTML = chats.map(chat => `
+                <div class="history-item ${chat.id === currentChatId ? 'active' : ''}" data-id="${chat.id}">
                     <div class="history-item-text" title="${escapeHTML(chat.title)}">${escapeHTML(chat.title)}</div>
-                    <button class="history-item-delete" title="Delete chat">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                    </button>`;
-                item.querySelector('.history-item-delete').addEventListener('click', (e) => {
-                    e.stopPropagation(); deleteChat(chat.id);
-                });
-                historyList.appendChild(item);
-            });
+                    <button class="history-item-delete" title="Delete chat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+                </div>`).join('');
         }
+
+        historyList.onclick = (e) => {
+            const delBtn = e.target.closest('.history-item-delete');
+            const item = e.target.closest('.history-item');
+            if (!item) return;
+            const id = item.dataset.id;
+            if (delBtn) { e.stopPropagation(); deleteChat(id); } else { restoreChat(id); }
+        };
 
         async function restoreChat(chatId) {
             const chat = await getChat(chatId);
             if (!chat) return;
-            currentChatId = chatId;
-            localStorage.setItem('active_chat_id', chatId);
-            chatContainer.innerHTML = '';
+            currentChatId = chatId; localStorage.setItem('active_chat_id', chatId); chatContainer.innerHTML = '';
             chat.messages.forEach(msg => {
                 const isUser = msg.role === 'user';
-                const senderText = isUser ? 'User' : 'Model';
-                const typeText = isUser ? 'user' : 'ai';
-                const renderedContent = isUser ? msg.displayText : marked.parse(msg.displayText || '');
-                appendMessage(senderText, renderedContent, typeText, msg.id, msg.parts, msg.thoughtText || "");
+                appendMessage(isUser ? 'User' : 'Model', isUser ? msg.displayText : marked.parse(msg.displayText || ''), isUser ? 'user' : 'ai', msg.id, msg.parts, msg.thoughtText || "");
             });
-            document.querySelectorAll('.history-item').forEach(item => {
-                if (item.getAttribute('data-id') === chatId) item.classList.add('active');
-                else item.classList.remove('active');
-            });
-            chatContainer.scrollTop = chatContainer.scrollHeight;
-            closeMobilePanels();
-            adjustInputHeight();
+            document.querySelectorAll('.history-item').forEach(i => i.classList.toggle('active', i.dataset.id === chatId));
+            chatContainer.scrollTop = chatContainer.scrollHeight; closeMobilePanels(); adjustInputHeight();
         }
 
         async function deleteChat(chatId) {
@@ -1812,8 +626,7 @@
             if (chat) {
                 chat.messages = chat.messages.filter(msg => msg.id !== msgId);
                 await saveChat(chat);
-                const msgNode = chatContainer.querySelector(`[data-id="${msgId}"]`);
-                if (msgNode) msgNode.remove();
+                chatContainer.querySelector(`[data-id="${msgId}"]`)?.remove();
             }
         }
 
@@ -1823,30 +636,21 @@
             if (!chat) return;
             const clickIdx = chat.messages.findIndex(m => m.id === msgId);
             if (clickIdx === -1) return;
+
             clearAllTimers();
             const clickedMsg = chat.messages[clickIdx];
-            let targetUserMsg = null, keepCount = 0;
+            let keepCount = clickIdx + 1;
             if (clickedMsg.role === 'model') {
-                let userPromptIdx = -1;
-                for (let i = clickIdx - 1; i >= 0; i--) {
-                    if (chat.messages[i].role === 'user') { userPromptIdx = i; break; }
-                }
-                if (userPromptIdx === -1) return;
-                targetUserMsg = chat.messages[userPromptIdx];
-                keepCount = userPromptIdx + 1;
-            } else if (clickedMsg.role === 'user') {
-                targetUserMsg = clickedMsg;
-                keepCount = clickIdx + 1;
+                const userIdx = chat.messages.slice(0, clickIdx).findLastIndex(m => m.role === 'user');
+                if (userIdx === -1) return;
+                keepCount = userIdx + 1;
             }
-            if (!targetUserMsg) return;
+
             chat.messages = chat.messages.slice(0, keepCount);
             await saveChat(chat);
             chatContainer.innerHTML = '';
-            chat.messages.forEach(msg => {
-                const isUser = msg.role === 'user';
-                const renderedContent = isUser ? msg.displayText : marked.parse(msg.displayText || '');
-                appendMessage(isUser ? 'User' : 'Model', renderedContent, isUser ? 'user' : 'ai', msg.id, msg.parts, msg.thoughtText || "");
-            });
+            chat.messages.forEach(msg => appendMessage(msg.role === 'user' ? 'User' : 'Model', msg.role === 'user' ? msg.displayText : marked.parse(msg.displayText || ''), msg.role === 'user' ? 'user' : 'ai', msg.id, msg.parts, msg.thoughtText || ""));
+
             const aiMsgId = Date.now().toString();
             const aiMessageElement = appendMessage('', '', 'ai', aiMsgId);
             await requestAIResponse(currentChatId, selectedModel, aiMsgId, aiMessageElement, isSearchEnabled);
@@ -1858,151 +662,62 @@
             if (!chat) return;
             const clickIdx = chat.messages.findIndex(m => m.id === msgId);
             if (clickIdx === -1) return;
-            const branchedMessages = chat.messages.slice(0, clickIdx + 1);
+
             const newChatId = Date.now().toString();
-            let baseTitle = chat.title;
-            if (baseTitle.endsWith(' (Branch)')) baseTitle = baseTitle.substring(0, baseTitle.lastIndexOf(' (Branch)'));
-            const branchedChat = {
-                id: newChatId, title: baseTitle + ' (Branch)',
-                model: selectedModel, provider: selectedProvider,
-                createdAt: Date.now(), messages: branchedMessages
-            };
-            await saveChat(branchedChat);
-            await loadHistory();
-            await restoreChat(newChatId);
+            const baseTitle = chat.title.replace(/\s\([^)]+\)$/, '');
+            await saveChat({ id: newChatId, title: baseTitle + ' (Branch)', model: selectedModel, createdAt: Date.now(), messages: chat.messages.slice(0, clickIdx + 1) });
+            await loadHistory(); await restoreChat(newChatId);
         }
 
         function updateHeaderButtonHighlights() {
-            if (sidebar.classList.contains('open')) mobileMenuBtn.classList.add('active');
-            else mobileMenuBtn.classList.remove('active');
-            if (!rightPanel.classList.contains('closed')) {
-                if (rightPanel.classList.contains('show-models-api')) {
-                    mobileSettingsBtn.classList.add('active'); mobileSysPromptBtn.classList.remove('active');
-                } else if (rightPanel.classList.contains('show-sys-prompt')) {
-                    mobileSysPromptBtn.classList.add('active'); mobileSettingsBtn.classList.remove('active');
-                }
-            } else {
-                mobileSettingsBtn.classList.remove('active'); mobileSysPromptBtn.classList.remove('active');
-            }
+            mobileMenuBtn.classList.toggle('active', sidebar.classList.contains('open'));
+            mobileSettingsBtn.classList.toggle('active', !rightPanel.classList.contains('closed'));
         }
 
         function setRightPanelClosedState(isClosed) {
-            if (savedApis.length === 0) isClosed = false;
-            if (isClosed) {
-                rightPanel.classList.add('closed');
-                localStorage.setItem('right_panel_closed', 'true');
-            } else {
-                rightPanel.classList.remove('closed');
-                localStorage.setItem('right_panel_closed', 'false');
-            }
+            if (!savedApis.length) isClosed = false;
+            rightPanel.classList.toggle('closed', isClosed);
+            localStorage.setItem('right_panel_closed', isClosed ? 'true' : 'false');
             updateHeaderButtonHighlights();
         }
 
-        mobileMenuBtn.addEventListener('click', () => {
-            sidebar.classList.toggle('open');
-            if (sidebar.classList.contains('open')) mobileOverlay.classList.add('active');
-            else mobileOverlay.classList.remove('active');
-            updateHeaderButtonHighlights();
-        });
-        mobileSettingsBtn.addEventListener('click', () => {
-            if (rightPanel.classList.contains('closed')) {
-                rightPanel.className = 'right-panel show-models-api';
-                setRightPanelClosedState(false);
-            } else if (rightPanel.classList.contains('show-models-api')) setRightPanelClosedState(true);
-            else { rightPanel.className = 'right-panel show-models-api'; updateHeaderButtonHighlights(); }
-        });
-        mobileSysPromptBtn.addEventListener('click', () => {
-            if (rightPanel.classList.contains('closed')) {
-                rightPanel.className = 'right-panel show-sys-prompt';
-                setRightPanelClosedState(false);
-            } else if (rightPanel.classList.contains('show-sys-prompt')) setRightPanelClosedState(true);
-            else { rightPanel.className = 'right-panel show-sys-prompt'; updateHeaderButtonHighlights(); }
-        });
-        mobileOverlay.addEventListener('click', closeMobilePanels);
+        mobileMenuBtn.onclick = () => { sidebar.classList.toggle('open'); mobileOverlay.classList.toggle('active', sidebar.classList.contains('open')); updateHeaderButtonHighlights(); };
+        mobileSettingsBtn.onclick = () => setRightPanelClosedState(!rightPanel.classList.contains('closed'));
+        mobileOverlay.onclick = closeMobilePanels;
 
-        function closeMobilePanels() {
-            sidebar.classList.remove('open');
-            mobileOverlay.classList.remove('active');
-            updateHeaderButtonHighlights();
-        }
+        function closeMobilePanels() { sidebar.classList.remove('open'); mobileOverlay.classList.remove('active'); updateHeaderButtonHighlights(); }
+        newChatBtn.onclick = startNewChat;
+        sendBtn.onclick = () => isGenerating ? stopGeneration() : sendMessage();
+        promptInput.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!isGenerating) sendMessage(); } };
 
-        newChatBtn.addEventListener('click', startNewChat);
-        sendBtn.addEventListener('click', () => { if (isGenerating) stopGeneration(); else sendMessage(); });
-        promptInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                if (!isGenerating) sendMessage();
-            }
-        });
-        searchBtn.addEventListener('click', () => {
+        searchBtn.onclick = () => {
             isSearchEnabled = !isSearchEnabled;
-            if (isSearchEnabled) { searchBtn.classList.add('active'); searchBtn.title = "Search the Web (Enabled)"; }
-            else { searchBtn.classList.remove('active'); searchBtn.title = "Search the Web (Disabled)"; }
-        });
+            searchBtn.classList.toggle('active', isSearchEnabled);
+            searchBtn.title = `Search the Web (${isSearchEnabled ? 'Enabled' : 'Disabled'})`;
+        };
 
-        scrollUpBtn.addEventListener('click', () => {
+        const handleScrollBtn = (direction) => {
             const messages = Array.from(chatContainer.querySelectorAll('.message'));
-            if (messages.length === 0) return;
-            const currentScroll = chatContainer.scrollTop;
-            let targetMessage = null;
-            for (let i = messages.length - 1; i >= 0; i--) {
-                if (messages[i].offsetTop < currentScroll - 10) { targetMessage = messages[i]; break; }
-            }
-            if (targetMessage) chatContainer.scrollTo({ top: targetMessage.offsetTop, behavior: 'smooth' });
-            else chatContainer.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-        scrollDownBtn.addEventListener('click', () => {
-            const messages = Array.from(chatContainer.querySelectorAll('.message'));
-            if (messages.length === 0) return;
-            const currentScroll = chatContainer.scrollTop;
-            let targetMessage = null;
-            for (let i = 0; i < messages.length; i++) {
-                if (messages[i].offsetTop > currentScroll + 10) { targetMessage = messages[i]; break; }
-            }
-            if (targetMessage) chatContainer.scrollTo({ top: targetMessage.offsetTop, behavior: 'smooth' });
-            else chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
-        });
+            if (!messages.length) return;
+            const curScroll = chatContainer.scrollTop;
+            const target = direction === 'up' 
+                ? [...messages].reverse().find(m => m.offsetTop < curScroll - 10)
+                : messages.find(m => m.offsetTop > curScroll + 10);
+            chatContainer.scrollTo({ top: target ? target.offsetTop : (direction === 'up' ? 0 : chatContainer.scrollHeight), behavior: 'smooth' });
+        };
+
+        scrollUpBtn.onclick = () => handleScrollBtn('up');
+        scrollDownBtn.onclick = () => handleScrollBtn('down');
 
         async function initializeApp() {
-            loadApisFromStorage();
-            migrateApis();
-            parseUrlKey();
-            renderApiManager();
-
-            // Восстанавливаем модель+провайдер. Если нет сохранённых — берём модель, подходящую под активный ключ.
-            const savedModel = localStorage.getItem('selectedModel');
-            const savedProvider = localStorage.getItem('selectedProvider') || 'gemini';
-            if (savedModel) {
-                selectModel(savedModel, savedProvider);
-            } else {
-                const active = savedApis.find(a => a.id === selectedApiId);
-                const provider = (active?.type || 'gemini');
-                const firstModel = document.querySelector(`.model-option[data-provider="${provider}"]`);
-                if (firstModel) selectModel(firstModel.getAttribute('data-value'), provider);
-                else selectModel('gemini-3.5-flash', 'gemini');
-            }
-
-            const isClosedSaved = localStorage.getItem('right_panel_closed') === 'true';
-            rightPanel.className = 'right-panel show-models-api';
-            setRightPanelClosedState(isClosedSaved);
-
+            initModelsAndApi();
+            setRightPanelClosedState(localStorage.getItem('right_panel_closed') === 'true');
             try {
-                await initDB();
-                await loadHistory();
-                systemPrompts = await getAllPromptsFromDB();
-                selectedSpId = localStorage.getItem('selected_sp_id') || (systemPrompts.length > 0 ? systemPrompts[0].id : null);
-                isSystemPromptEnabled = localStorage.getItem('system_prompt_enabled') === 'true';
-                systemPromptToggle.checked = isSystemPromptEnabled;
-                renderSystemPromptManager();
+                await initDB(); await loadHistory();
                 const lastChatId = localStorage.getItem('active_chat_id');
-                if (lastChatId) await restoreChat(lastChatId);
-                else startNewChat();
-            } catch (error) {
-                console.error('Database load warning:', error);
-                startNewChat();
-            }
-            updateHeaderButtonHighlights();
-            adjustInputHeight();
+                if (lastChatId) await restoreChat(lastChatId); else startNewChat();
+            } catch (err) { console.error(err); startNewChat(); }
+            updateHeaderButtonHighlights(); adjustInputHeight();
         }
 
         initializeApp();
