@@ -54,18 +54,173 @@ const API_TYPES = {
     cloudflare:  { label: 'Cloudflare',   placeholder: 'Paste Cloudflare API token',               sharePrefix: 'cfw', needsAccountId: true }
 };
 const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'cloudflare'];
+const MODEL_ORDER_KEY = 'model_order';
+const DRAG_THRESHOLD = 5;
+const TOUCH_HOLD_MS = 260;
 
 let selectedModel = 'gemini-3.5-flash';
 let savedApis = [];
 let selectedApiId = null;
 let editingApiId = null;
 let newApiType = 'gemini';
+let modelDrag = null;
+let suppressModelClick = false;
 
 const SVG_ICONS = {
     share: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
     edit: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
     delete: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`
 };
+
+function applySavedModelOrder() {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(MODEL_ORDER_KEY)) || []; } catch (e) { saved = []; }
+    if (!Array.isArray(saved) || !saved.length) return;
+    const byId = new Map(AVAILABLE_MODELS.map(m => [m.id, m]));
+    const ordered = [];
+    saved.forEach(id => {
+        const m = byId.get(id);
+        if (m) { ordered.push(m); byId.delete(id); }
+    });
+    byId.forEach(m => ordered.push(m));
+    AVAILABLE_MODELS.length = 0;
+    ordered.forEach(m => AVAILABLE_MODELS.push(m));
+}
+
+function saveModelOrder() {
+    localStorage.setItem(MODEL_ORDER_KEY, JSON.stringify(AVAILABLE_MODELS.map(m => m.id)));
+}
+
+function commitModelOrderFromDom(container) {
+    const ids = Array.from(container.querySelectorAll('.model-option')).map(el => el.getAttribute('data-value'));
+    const byId = new Map(AVAILABLE_MODELS.map(m => [m.id, m]));
+    const next = ids.map(id => byId.get(id)).filter(Boolean);
+    if (next.length !== AVAILABLE_MODELS.length) return;
+    AVAILABLE_MODELS.length = 0;
+    next.forEach(m => AVAILABLE_MODELS.push(m));
+    saveModelOrder();
+}
+
+function positionDraggedModel(container, clientY) {
+    if (!modelDrag) return;
+    const item = modelDrag.item;
+    const others = Array.from(container.querySelectorAll('.model-option')).filter(el => el !== item);
+    let target = null;
+    for (const el of others) {
+        const r = el.getBoundingClientRect();
+        if (clientY < r.top + r.height / 2) { target = el; break; }
+    }
+    if (target) {
+        if (item.nextElementSibling !== target) container.insertBefore(item, target);
+    } else if (others.length) {
+        const last = others[others.length - 1];
+        if (last.nextElementSibling !== item) container.appendChild(item);
+    }
+}
+
+function modelDragAutoScroll() {
+    if (!modelDrag || !modelDrag.active) return;
+    const container = modelDrag.container;
+    const rect = container.getBoundingClientRect();
+    const y = modelDrag.lastY;
+    const edge = 44;
+    let delta = 0;
+    if (y < rect.top + edge) delta = -Math.min(16, Math.ceil((rect.top + edge - y) / 3));
+    else if (y > rect.bottom - edge) delta = Math.min(16, Math.ceil((y - (rect.bottom - edge)) / 3));
+    if (delta !== 0) {
+        const before = container.scrollTop;
+        container.scrollTop += delta;
+        if (container.scrollTop !== before) positionDraggedModel(container, y);
+    }
+    modelDrag.raf = requestAnimationFrame(modelDragAutoScroll);
+}
+
+function beginModelDrag(clientY) {
+    if (!modelDrag || modelDrag.active) return;
+    modelDrag.active = true;
+    modelDrag.lastY = clientY;
+    modelDrag.item.classList.add('dragging');
+    modelDrag.container.classList.add('reordering');
+    try { modelDrag.container.setPointerCapture(modelDrag.pointerId); } catch (e) {}
+    modelDrag.raf = requestAnimationFrame(modelDragAutoScroll);
+}
+
+function endModelDrag(e) {
+    if (!modelDrag || (e && e.pointerId !== modelDrag.pointerId)) return;
+    const drag = modelDrag;
+    modelDrag = null;
+    if (drag.holdTimer) clearTimeout(drag.holdTimer);
+    if (drag.raf) cancelAnimationFrame(drag.raf);
+    drag.item.classList.remove('dragging');
+    drag.container.classList.remove('reordering');
+    try { drag.container.releasePointerCapture(drag.pointerId); } catch (err) {}
+    if (drag.active) {
+        suppressModelClick = true;
+        commitModelOrderFromDom(drag.container);
+    }
+}
+
+function initModelDrag(container) {
+    container.addEventListener('pointerdown', (e) => {
+        const item = e.target.closest('.model-option');
+        if (!item) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (modelDrag) endModelDrag();
+        suppressModelClick = false;
+        const isTouch = e.pointerType !== 'mouse';
+        modelDrag = {
+            item,
+            container,
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            lastY: e.clientY,
+            active: false,
+            raf: 0,
+            holdTimer: 0,
+            isTouch
+        };
+        if (isTouch) {
+            // Hold to lift; a moving finger before the hold expires stays a normal scroll.
+            modelDrag.holdTimer = setTimeout(() => {
+                if (modelDrag) beginModelDrag(modelDrag.lastY);
+            }, TOUCH_HOLD_MS);
+        } else {
+            e.preventDefault();
+        }
+    });
+
+    container.addEventListener('pointermove', (e) => {
+        if (!modelDrag || e.pointerId !== modelDrag.pointerId) return;
+        modelDrag.lastY = e.clientY;
+        if (!modelDrag.active) {
+            const dx = e.clientX - modelDrag.startX;
+            const dy = e.clientY - modelDrag.startY;
+            if (modelDrag.isTouch) {
+                if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                    clearTimeout(modelDrag.holdTimer);
+                    modelDrag = null;
+                }
+                return;
+            }
+            if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+            beginModelDrag(e.clientY);
+        }
+        e.preventDefault();
+        positionDraggedModel(container, e.clientY);
+    });
+
+    container.addEventListener('touchmove', (e) => {
+        if (modelDrag && modelDrag.active) e.preventDefault();
+    }, { passive: false });
+
+    container.addEventListener('contextmenu', (e) => {
+        if (modelDrag) e.preventDefault();
+    });
+
+    container.addEventListener('pointerup', endModelDrag);
+    container.addEventListener('pointercancel', endModelDrag);
+}
 
 function getRequiredApiTypeForModel(modelId) {
     const entry = AVAILABLE_MODELS.find(m => m.id === modelId);
@@ -90,7 +245,7 @@ function renderModelSelector() {
     if (!container) return;
     container.innerHTML = `<div class="right-panel-title">Models</div>` + 
         AVAILABLE_MODELS.map(m => `
-            <div class="model-option ${m.id === selectedModel ? 'active' : ''}" data-value="${m.id}">
+            <div class="model-option ${m.id === selectedModel ? 'active' : ''}" data-value="${m.id}" title="${escapeHTML(m.name)}">
                 <div class="model-option-name">${escapeHTML(m.name)}</div>
             </div>
         `).join('');
@@ -209,9 +364,11 @@ function initEventsAndDelegation() {
     const modelContainer = document.getElementById('modelSelectContainer');
     if (modelContainer) {
         modelContainer.onclick = (e) => {
+            if (suppressModelClick) { suppressModelClick = false; return; }
             const opt = e.target.closest('.model-option');
             if (opt) selectModel(opt.getAttribute('data-value'));
         };
+        initModelDrag(modelContainer);
     }
 
     const apiList = document.getElementById('apiList');
@@ -320,6 +477,7 @@ function initEventsAndDelegation() {
 function initModelsAndApi() {
     loadApisFromStorage();
     parseUrlKey();
+    applySavedModelOrder();
     const savedModel = localStorage.getItem('selectedModel');
     selectedModel = (savedModel && AVAILABLE_MODELS.some(m => m.id === savedModel)) ? savedModel : AVAILABLE_MODELS[0].id;
     syncApiSelectionWithModel();
