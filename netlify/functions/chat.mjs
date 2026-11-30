@@ -31,28 +31,23 @@ export default async (req) => {
     const extensionToken = req.headers.get('X-Extension-Token');
 
     let isAllowed = false;
-    let responseOrigin = allowedOrigin;
 
     if (origin === allowedOrigin) {
         isAllowed = true;
-        responseOrigin = allowedOrigin;
     }
     else if (origin && origin.startsWith('chrome-extension://')) {
         if (extensionToken === 'ai-chat-ext-2026') {
             isAllowed = true;
-            responseOrigin = origin;
         }
     }
     else if (!origin) {
         isAllowed = true;
     }
 
-    const corsHeaders = {
-        'Access-Control-Allow-Origin': responseOrigin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, X-Extension-Token',
-        'Access-Control-Max-Age': '86400',
-    };
+    // CORS headers are attached by Netlify itself via [[headers]] in netlify.toml:
+    // headers set here do not reach the browser. Keep this empty so there is no
+    // duplicate Access-Control-Allow-Origin value.
+    const corsHeaders = {};
 
     if (req.method === 'OPTIONS') {
         return new Response(null, { headers: corsHeaders });
