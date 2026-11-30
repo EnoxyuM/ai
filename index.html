@@ -236,7 +236,6 @@
                         <button class="api-menu-item" id="addOpenRouterBtn">OpenRouter</button>
                         <button class="api-menu-item" id="addModelScopeBtn">ModelScope</button>
                         <button class="api-menu-item" id="addCloudflareBtn">Cloudflare</button>
-                        <button class="api-menu-item" id="addHuggingFaceBtn">Hugging Face</button>
                     </div>
                 </div>
             </div>
@@ -246,7 +245,7 @@
     <script src="models.js"></script>
 
     <script>
-        const WORKER_URL = 'https://ai.enoxy.workers.dev';
+        const WORKER_URL = 'https://enoxy-ai.netlify.app/.netlify/functions/chat';
         const DB_NAME = 'aichats', DB_VERSION = 2, STORE_NAME = 'chats', SP_STORE_NAME = 'system_prompts';
         let db = null, attachedFiles = [], dragCounter = 0, currentChatId = null, isSearchEnabled = false, currentAbortController = null, isGenerating = false;
 
@@ -443,54 +442,58 @@
                 textNode.innerHTML = `<details class="thinking-details" style="display:none;" open><summary class="thinking-summary">Thinking</summary><div class="thinking-content"></div></details><div class="answer-content"></div>`;
                 const thinkingDetails = textNode.querySelector('.thinking-details'), thinkingWrapper = textNode.querySelector('.thinking-content'), answerWrapper = textNode.querySelector('.answer-content');
 
-                const reader = response.body.getReader(), decoder = new TextDecoder();
-                let buffer = "";
+                let sseBuffer = "";
+                const processLine = (line) => {
+                    const trimmed = line.trim();
+                    if (!trimmed.startsWith("data:")) return;
+                    const jsonStr = trimmed.substring(5).trim();
+                    if (!jsonStr || jsonStr === '[DONE]') return;
+                    try {
+                        const parsed = JSON.parse(jsonStr);
+                        let textChunk = "", isThought = false;
+                        const choice = parsed.choices?.[0];
+                        if (choice?.delta) {
+                            const delta = choice.delta;
+                            if (Array.isArray(delta.reasoning_details)) accumulatedReasoningDetails.push(...delta.reasoning_details);
+                            textChunk = delta.content || delta.reasoning_content || delta.reasoning || delta.thought || "";
+                            if (delta.reasoning_content || delta.reasoning || delta.thought) isThought = true;
+                        } else if (parsed.candidates?.[0]?.content?.parts?.[0]) {
+                            const part = parsed.candidates[0].content.parts[0];
+                            textChunk = part.text || ""; isThought = part.thought === true;
+                        } else if (typeof parsed.response === 'string') {
+                            textChunk = parsed.response;
+                        } else if (choice?.message?.content) {
+                            textChunk = choice.message.content;
+                        }
 
+                        if (textChunk) {
+                            const wasAtBottom = isUserAtBottom();
+                            if (isThought) {
+                                accumulatedThought += textChunk; thinkingDetails.style.display = 'block';
+                                thinkingWrapper.innerHTML = marked.parse(accumulatedThought.replace(/\n{3,}/g, '\n\n'));
+                            } else {
+                                accumulatedAnswer += textChunk;
+                                answerWrapper.innerHTML = marked.parse(accumulatedAnswer.replace(/\n{3,}/g, '\n\n'));
+                            }
+                            if (wasAtBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
+                    } catch (e) {}
+                };
+                const consumeSSE = (text) => {
+                    sseBuffer += text;
+                    const lines = sseBuffer.split("\n"); sseBuffer = lines.pop();
+                    for (const line of lines) processLine(line);
+                };
+
+                const reader = response.body.getReader(), decoder = new TextDecoder();
                 while (true) {
                     const { value, done } = await reader.read();
                     if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split("\n"); buffer = lines.pop();
-
-                    for (const line of lines) {
-                        const trimmed = line.trim();
-                        if (trimmed.startsWith("data:")) {
-                            const jsonStr = trimmed.substring(5).trim();
-                            if (jsonStr && jsonStr !== '[DONE]') {
-                                try {
-                                    const parsed = JSON.parse(jsonStr);
-                                    let textChunk = "", isThought = false;
-                                    const choice = parsed.choices?.[0];
-                                    if (choice?.delta) {
-                                        const delta = choice.delta;
-                                        if (Array.isArray(delta.reasoning_details)) accumulatedReasoningDetails.push(...delta.reasoning_details);
-                                        textChunk = delta.content || delta.reasoning_content || delta.reasoning || delta.thought || "";
-                                        if (delta.reasoning_content || delta.reasoning || delta.thought) isThought = true;
-                                    } else if (parsed.candidates?.[0]?.content?.parts?.[0]) {
-                                        const part = parsed.candidates[0].content.parts[0];
-                                        textChunk = part.text || ""; isThought = part.thought === true;
-                                    } else if (typeof parsed.response === 'string') {
-                                        textChunk = parsed.response;
-                                    } else if (choice?.message?.content) {
-                                        textChunk = choice.message.content;
-                                    }
-
-                                    if (textChunk) {
-                                        const wasAtBottom = isUserAtBottom();
-                                        if (isThought) {
-                                            accumulatedThought += textChunk; thinkingDetails.style.display = 'block';
-                                            thinkingWrapper.innerHTML = marked.parse(accumulatedThought.replace(/\n{3,}/g, '\n\n'));
-                                        } else {
-                                            accumulatedAnswer += textChunk;
-                                            answerWrapper.innerHTML = marked.parse(accumulatedAnswer.replace(/\n{3,}/g, '\n\n'));
-                                        }
-                                        if (wasAtBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
-                                    }
-                                } catch (e) {}
-                            }
-                        }
-                    }
+                    consumeSSE(decoder.decode(value, { stream: true }));
                 }
+                consumeSSE(decoder.decode());
+                if (sseBuffer.trim()) processLine(sseBuffer);
+
                 if (thinkingDetails && accumulatedThought) thinkingDetails.removeAttribute('open');
                 if (!accumulatedAnswer) accumulatedAnswer = answerWrapper.textContent = 'Received empty response.';
             } catch (error) {
