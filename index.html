@@ -427,9 +427,12 @@
                 currentAbortController = new AbortController();
                 setGeneratingState(true);
 
+                // text/plain keeps this a CORS "simple request", so the browser sends no
+                // preflight OPTIONS (Netlify answers OPTIONS itself, without our headers).
+                // The body is still JSON and both proxies parse it with .json().
                 const response = await fetch(endpoint, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
                     body: JSON.stringify({ contents: apiContents, model: apiModelId, webSearch: useWebSearch, key: activeApiObj.key, apiType: activeType, accountId: activeApiObj.accountId || '' }),
                     signal: currentAbortController.signal
                 });
