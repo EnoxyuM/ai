@@ -5,6 +5,8 @@ const AVAILABLE_MODELS = [
     { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', api: 'gemini' },
     { id: 'gemma-4-31b-it', name: 'Gemma 4 31B', api: 'gemini' },
     { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', api: 'grok' },
+    { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', api: 'grok' },
+    { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', api: 'grok' },
     { id: 'baidu/ernie-5.5-flash-preview:free', name: 'ERNIE 5.5 Flash Preview (OpenRouter)', api: 'openrouter' },
     { id: 'liquid/lfm-3-1.7b:free', name: 'LFM 3 1.7B (OpenRouter)', api: 'openrouter' },
     { id: 'particle-ai/particle-1:free', name: 'Particle 1 (OpenRouter)', api: 'openrouter' },
@@ -16,7 +18,6 @@ const AVAILABLE_MODELS = [
     { id: 'google/gemma-4-26b-a4b-it:free', name: 'Gemma 4 26B A4B (OpenRouter)', api: 'openrouter' },
     { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B (OpenRouter)', api: 'openrouter' },
     { id: 'modelscope/Qwen/Qwen3.8-27B', name: 'Qwen 3.8 27B (ModelScope)', api: 'modelscope', modelId: 'Qwen/Qwen3.8-27B' },
-    { id: 'huggingface/Qwen/Qwen3.8-27B', name: 'Qwen 3.8 27B (Hugging Face)', api: 'huggingface', modelId: 'Qwen/Qwen3.8-27B' },
     { id: '@cf/qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Cloudflare)', api: 'cloudflare' }
 ];
 
@@ -25,10 +26,9 @@ const API_TYPES = {
     grok:        { label: 'Grok / Groq',  placeholder: 'Grok (xai-...) or Groq (gsk_...) API key', sharePrefix: 'grk' },
     openrouter:  { label: 'OpenRouter',   placeholder: 'Paste OpenRouter API key (sk-or-...)',     sharePrefix: 'opr' },
     modelscope:  { label: 'ModelScope',   placeholder: 'Paste ModelScope token (ms-...)',          sharePrefix: 'msc' },
-    cloudflare:  { label: 'Cloudflare',   placeholder: 'Paste Cloudflare API token',               sharePrefix: 'cfw', needsAccountId: true },
-    huggingface: { label: 'Hugging Face', placeholder: 'Paste Hugging Face token (hf_...)',        sharePrefix: 'hgf' }
+    cloudflare:  { label: 'Cloudflare',   placeholder: 'Paste Cloudflare API token',               sharePrefix: 'cfw', needsAccountId: true }
 };
-const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'modelscope', 'cloudflare', 'huggingface'];
+const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'modelscope', 'cloudflare'];
 
 let selectedModel = 'gemini-3.5-flash';
 let savedApis = [];
@@ -82,8 +82,9 @@ function selectModel(modelValue) {
 
 function loadApisFromStorage() {
     try {
-        savedApis = JSON.parse(localStorage.getItem('saved_apis')) || [];
+        savedApis = (JSON.parse(localStorage.getItem('saved_apis')) || []).filter(a => API_TYPES[a.type || 'gemini']);
         selectedApiId = localStorage.getItem('selected_api_id') || null;
+        if (selectedApiId && !savedApis.some(a => a.id === selectedApiId)) selectedApiId = null;
     } catch(e) {
         savedApis = []; selectedApiId = null;
     }
@@ -276,8 +277,7 @@ function initEventsAndDelegation() {
         addGrokBtn: 'grok',
         addOpenRouterBtn: 'openrouter',
         addModelScopeBtn: 'modelscope',
-        addCloudflareBtn: 'cloudflare',
-        addHuggingFaceBtn: 'huggingface'
+        addCloudflareBtn: 'cloudflare'
     };
     Object.entries(ADD_API_BUTTONS).forEach(([id, type]) => {
         const btn = document.getElementById(id);
