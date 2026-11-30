@@ -31,27 +31,29 @@ export default async (req) => {
     const extensionToken = req.headers.get('X-Extension-Token');
 
     let isAllowed = false;
-    let responseOrigin = 'https://enoxyum.github.io';
 
     if (origin && allowedOrigins.includes(origin)) {
         isAllowed = true;
-        responseOrigin = origin;
     }
     else if (origin && origin.startsWith('chrome-extension://')) {
         if (extensionToken === 'ai-chat-ext-2026') {
             isAllowed = true;
-            responseOrigin = origin;
         }
     }
     else if (!origin) {
         isAllowed = true;
     }
 
+    // Static "*" on purpose: Netlify caches function responses and its cache key
+    // does not include Origin (netlify-vary: query), so echoing the request origin
+    // can leak a cached value for another origin. Access is still restricted by
+    // the allowlist above. no-store keeps AI answers out of the cache.
     const corsHeaders = {
-        'Access-Control-Allow-Origin': responseOrigin,
+        'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, X-Extension-Token',
         'Access-Control-Max-Age': '86400',
+        'Cache-Control': 'no-store',
     };
 
     if (req.method === 'OPTIONS') {
@@ -199,7 +201,6 @@ export default async (req) => {
                 headers: {
                     ...corsHeaders,
                     'Content-Type': 'text/event-stream',
-                    'Cache-Control': 'no-cache',
                     'Connection': 'keep-alive',
                 }
             });
@@ -268,7 +269,6 @@ export default async (req) => {
             headers: {
                 ...corsHeaders,
                 'Content-Type': 'text/event-stream',
-                'Cache-Control': 'no-cache',
                 'Connection': 'keep-alive',
             }
         });
