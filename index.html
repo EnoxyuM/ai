@@ -125,9 +125,6 @@
         .api-dropdown-menu.show { display: block; }
         .api-menu-item { width: 100%; background: none; border: none; color: var(--text-color); padding: 8px 12px; font-size: 12px; text-align: left; cursor: pointer; }
         .api-menu-item:hover { background: #2d2f31; }
-        .proxy-toggle { display: flex; align-items: center; gap: 8px; padding: 0 16px 4px; font-size: 12px; color: #80868b; cursor: pointer; }
-        .proxy-toggle:hover { color: var(--text-color); }
-        .proxy-toggle input { width: 14px; height: 14px; accent-color: var(--accent-color); cursor: pointer; flex-shrink: 0; }
 
         /* Attachments Previews & Thinking */
         .attachments-preview { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
@@ -229,10 +226,6 @@
             <div class="api-manager-container">
                 <div class="right-panel-title">API Keys</div>
                 <div class="api-list" id="apiList"></div>
-                <label class="proxy-toggle" title="Send Groq / Groq and OpenRouter requests through the Netlify function (US region) instead of the Cloudflare worker">
-                    <input type="checkbox" id="netlifyProxyToggle">
-                    <span>Groq/OpenRouter via Netlify</span>
-                </label>
                 <div class="api-add-container">
                     <button class="api-add-trigger-btn" id="apiAddTriggerBtn">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Add API
@@ -253,12 +246,10 @@
 
     <script>
         const WORKER_URL = 'https://ai.enoxy.workers.dev';
-        const NETLIFY_URL = 'https://enoxy-ai.netlify.app/.netlify/functions/chat';
         const DB_NAME = 'aichats', DB_VERSION = 2, STORE_NAME = 'chats', SP_STORE_NAME = 'system_prompts';
         let db = null, attachedFiles = [], dragCounter = 0, currentChatId = null, isSearchEnabled = false, currentAbortController = null, isGenerating = false;
-        let useNetlifyProxy = localStorage.getItem('use_netlify_proxy') === 'true';
 
-        const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.querySelector('.right-panel'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn'), netlifyProxyToggle = document.getElementById('netlifyProxyToggle');
+        const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.querySelector('.right-panel'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn');
 
         function initDB() {
             return new Promise((resolve, reject) => {
@@ -421,19 +412,13 @@
                 const modelEntry = AVAILABLE_MODELS.find(m => m.id === modelVal);
                 const apiModelId = modelEntry?.modelId || modelVal;
 
-                const activeType = activeApiObj.type || 'gemini';
-                const endpoint = (useNetlifyProxy && (activeType === 'grok' || activeType === 'openrouter')) ? NETLIFY_URL : WORKER_URL;
-
                 currentAbortController = new AbortController();
                 setGeneratingState(true);
 
-                // text/plain keeps this a CORS "simple request", so the browser sends no
-                // preflight OPTIONS (Netlify answers OPTIONS itself, without our headers).
-                // The body is still JSON and both proxies parse it with .json().
-                const response = await fetch(endpoint, {
+                const response = await fetch(WORKER_URL, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-                    body: JSON.stringify({ contents: apiContents, model: apiModelId, webSearch: useWebSearch, key: activeApiObj.key, apiType: activeType, accountId: activeApiObj.accountId || '' }),
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: apiContents, model: apiModelId, webSearch: useWebSearch, key: activeApiObj.key, apiType: activeApiObj.type || 'gemini', accountId: activeApiObj.accountId || '' }),
                     signal: currentAbortController.signal
                 });
 
@@ -712,12 +697,6 @@
             isSearchEnabled = !isSearchEnabled;
             searchBtn.classList.toggle('active', isSearchEnabled);
             searchBtn.title = `Search the Web (${isSearchEnabled ? 'Enabled' : 'Disabled'})`;
-        };
-
-        netlifyProxyToggle.checked = useNetlifyProxy;
-        netlifyProxyToggle.onchange = () => {
-            useNetlifyProxy = netlifyProxyToggle.checked;
-            localStorage.setItem('use_netlify_proxy', useNetlifyProxy ? 'true' : 'false');
         };
 
         const handleScrollBtn = (direction) => {
