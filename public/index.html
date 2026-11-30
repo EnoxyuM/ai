@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>provider test</title>
+<style>
+    body { background: #131314; color: #e3e3e3; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; max-width: 900px; margin: 0 auto; }
+    h3 { margin-bottom: 12px; }
+    label { display: block; font-size: 12px; color: #80868b; margin: 12px 0 4px; }
+    input { width: 100%; padding: 8px 10px; background: #1e1f20; border: 1px solid #3c4043; color: #e3e3e3; border-radius: 6px; font-size: 13px; outline: none; }
+    input:focus { border-color: #a8c7fa; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+    button { padding: 10px 16px; cursor: pointer; background: #282a2d; color: #e3e3e3; border: 1px solid #3c4043; border-radius: 6px; font-size: 13px; }
+    button:hover { border-color: #a8c7fa; }
+    pre { white-space: pre-wrap; word-break: break-all; background: #1e1f20; padding: 12px; border-radius: 8px; margin-top: 16px; font-size: 12px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<h3>Groq / OpenRouter test — same origin, no CORS</h3>
+
+<label>Groq API key (gsk_...)</label>
+<input type="password" id="groqKey" placeholder="gsk_...">
+
+<label>OpenRouter API key (sk-or-...)</label>
+<input type="password" id="orKey" placeholder="sk-or-...">
+
+<div class="row">
+    <button id="testGroq">Test Groq — openai/gpt-oss-20b</button>
+    <button id="testGroqQwen">Test Groq — qwen/qwen3.8-27b</button>
+    <button id="testOR">Test OpenRouter — gemma-4-31b-it:free</button>
+</div>
+
+<pre id="out">Вставь ключ и нажми кнопку. Ключи хранятся только в этом браузере.</pre>
+
+<script>
+    const out = document.getElementById('out');
+    const groqKey = document.getElementById('groqKey');
+    const orKey = document.getElementById('orKey');
+
+    groqKey.value = localStorage.getItem('t_groq') || '';
+    orKey.value = localStorage.getItem('t_or') || '';
+    groqKey.oninput = () => localStorage.setItem('t_groq', groqKey.value);
+    orKey.oninput = () => localStorage.setItem('t_or', orKey.value);
+
+    async function run(label, payload) {
+        out.textContent = label + ': sending...';
+        const started = Date.now();
+        try {
+            const res = await fetch('/.netlify/functions/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+                body: JSON.stringify(payload)
+            });
+            const headers = [...res.headers.entries()].map(([k, v]) => k + ': ' + v).join('\n');
+            const body = await res.text();
+            out.textContent = label
+                + '\nSTATUS: ' + res.status
+                + '\nELAPSED: ' + (Date.now() - started) + ' ms'
+                + '\n\nHEADERS:\n' + headers
+                + '\n\nBODY (first 3000 chars):\n' + body.slice(0, 3000);
+        } catch (e) {
+            out.textContent = label + '\nFETCH ERROR: ' + e.message + '\nELAPSED: ' + (Date.now() - started) + ' ms';
+        }
+    }
+
+    const msg = [{ role: 'user', parts: [{ text: 'Reply with the single word: OK' }] }];
+
+    document.getElementById('testGroq').onclick = () => run('GROQ gpt-oss-20b', {
+        contents: msg, model: 'openai/gpt-oss-20b', key: groqKey.value.trim(), apiType: 'grok'
+    });
+
+    document.getElementById('testGroqQwen').onclick = () => run('GROQ qwen3.8-27b', {
+        contents: msg, model: 'qwen/qwen3.8-27b', key: groqKey.value.trim(), apiType: 'grok'
+    });
+
+    document.getElementById('testOR').onclick = () => run('OPENROUTER gemma-4-31b-it:free', {
+        contents: msg, model: 'google/gemma-4-31b-it:free', key: orKey.value.trim(), apiType: 'openrouter'
+    });
+</script>
+</body>
+</html>
