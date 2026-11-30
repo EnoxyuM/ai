@@ -24,7 +24,26 @@ const AVAILABLE_MODELS = [
     { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni 30B (OpenRouter)', api: 'openrouter' },
     { id: 'google/gemma-4-26b-a4b-it:free', name: 'Gemma 4 26B A4B (OpenRouter)', api: 'openrouter' },
     { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B (OpenRouter)', api: 'openrouter' },
-    { id: 'modelscope/Qwen/Qwen3.8-27B', name: 'Qwen 3.8 27B (ModelScope)', api: 'modelscope', modelId: 'Qwen/Qwen3.8-27B' },
+    { id: '@cf/openai/gpt-oss-120b', name: 'GPT-OSS 120B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/qwen/qwen3-30b-a3b-fp8', name: 'Qwen3 30B A3B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/meta/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout 17B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/mistralai/mistral-small-3.1-24b-instruct', name: 'Mistral Small 3.1 24B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/qwen/qwq-32b', name: 'QwQ 32B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/qwen/qwen2.5-coder-32b-instruct', name: 'Qwen2.5 Coder 32B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', name: 'DeepSeek R1 Distill Qwen 32B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'Llama 3.3 70B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/meta/llama-3.2-1b-instruct', name: 'Llama 3.2 1B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/meta/llama-3.2-3b-instruct', name: 'Llama 3.2 3B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/meta/llama-3.1-8b-instruct-fp8', name: 'Llama 3.1 8B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/mistral/mistral-7b-instruct-v0.2-lora', name: 'Mistral 7B v0.2 LoRA (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/google/gemma-4-26b-a4b-it', name: 'Gemma 4 26B A4B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/nvidia/nemotron-3-120b-a12b', name: 'Nemotron 3 120B A12B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/zai-org/glm-4.7-flash', name: 'GLM 4.7 Flash (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/ibm-granite/granite-4.0-h-micro', name: 'Granite 4.0 H Micro (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/aisingapore/gemma-sea-lion-v4-27b-it', name: 'Gemma SEA-LION v4 27B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/openai/gpt-oss-20b', name: 'GPT-OSS 20B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/swiss-ai/apertus-v1.5-8b', name: 'Apertus v1.5 8B (Cloudflare)', api: 'cloudflare' },
+    { id: '@cf/utter-project/eurollm-9b-it', name: 'EuroLLM 9B (Cloudflare)', api: 'cloudflare' },
     { id: '@cf/qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Cloudflare)', api: 'cloudflare' }
 ];
 
@@ -32,10 +51,9 @@ const API_TYPES = {
     gemini:      { label: 'Gemini',       placeholder: 'Paste Gemini API key',                     sharePrefix: 'gem' },
     grok:        { label: 'Grok / Groq',  placeholder: 'Grok (xai-...) or Groq (gsk_...) API key', sharePrefix: 'grk' },
     openrouter:  { label: 'OpenRouter',   placeholder: 'Paste OpenRouter API key (sk-or-...)',     sharePrefix: 'opr' },
-    modelscope:  { label: 'ModelScope',   placeholder: 'Paste ModelScope token (ms-...)',          sharePrefix: 'msc' },
     cloudflare:  { label: 'Cloudflare',   placeholder: 'Paste Cloudflare API token',               sharePrefix: 'cfw', needsAccountId: true }
 };
-const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'modelscope', 'cloudflare'];
+const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'cloudflare'];
 
 let selectedModel = 'gemini-3.5-flash';
 let savedApis = [];
@@ -283,7 +301,6 @@ function initEventsAndDelegation() {
         addGeminiBtn: 'gemini',
         addGrokBtn: 'grok',
         addOpenRouterBtn: 'openrouter',
-        addModelScopeBtn: 'modelscope',
         addCloudflareBtn: 'cloudflare'
     };
     Object.entries(ADD_API_BUTTONS).forEach(([id, type]) => {
