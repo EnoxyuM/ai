@@ -15,6 +15,8 @@
         :root {
             --bg-color: #131314; --chat-bg: #1e1f20; --input-bg: #282a2d;
             --text-color: #e3e3e3; --accent-color: #a8c7fa; --user-msg-bg: #2a2b2d;
+            --panel-left: 400px; --panel-right: 260px;
+            --msg-pad-x: 14px; --actions-h: 28px;
             color-scheme: dark;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -28,16 +30,17 @@
 
         /* General Layout */
         .app-container { display: flex; width: 100vw; height: 100vh; overflow: hidden; position: relative; }
-        .sidebar, .right-panel { width: 260px; background: var(--bg-color); display: flex; flex-direction: column; height: 100%; flex-shrink: 0; z-index: 100; user-select: none; }
-        .sidebar { border-right: 1px solid #2d2f31; }
-        .right-panel { border-left: 1px solid #2d2f31; }
-        .main-content { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; }
+        .sidebar, .right-panel { background: var(--bg-color); display: flex; flex-direction: column; height: 100%; flex-shrink: 0; z-index: 100; user-select: none; }
+        .right-panel { width: var(--panel-right); border-left: 1px solid #2d2f31; }
+        .sidebar { width: var(--panel-left); flex-direction: row; border-right: 1px solid #2d2f31; }
+        .sidebar-col { display: flex; flex-direction: column; min-width: 0; height: 100%; }
+        .sidebar-col-history { flex: 1; border-right: 1px solid #2d2f31; }
+        .sidebar-col-api { flex: 1; }
+        /* Balances the wider left panel so the dialog column stays centred in the window. */
+        .main-content { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; padding-right: calc(var(--panel-left) - var(--panel-right)); }
 
-        /* Sidebar head + view switching */
-        .sidebar-head { display: flex; align-items: center; gap: 8px; padding: 16px 16px 8px; }
-        .panel-toggle-btn { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #282a2d; border: 1px solid #3c4043; color: var(--text-color); border-radius: 10px; cursor: pointer; transition: all 0.2s; }
-        .panel-toggle-btn:hover { background: #3c4043; border-color: var(--accent-color); color: var(--accent-color); }
-        .sidebar-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+        /* Sidebar head */
+        .sidebar-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 6px; }
         
         /* Unified Buttons */
         .new-chat-btn, .api-add-trigger-btn, .mobile-header-btn {
@@ -48,7 +51,7 @@
         .new-chat-btn:hover, .api-add-trigger-btn:hover { background: #3c4043; border-color: var(--accent-color); }
 
         /* Unified Interactive Lists (History, API, Models) */
-        .history-title, .right-panel-title, .api-group-title { padding: 16px 20px 8px; font-size: 11px; color: #80868b; text-transform: uppercase; letter-spacing: 0.8px; font-weight: bold; }
+        .history-title, .right-panel-title, .api-group-title { padding: 12px 20px 6px; font-size: 11px; color: #80868b; text-transform: uppercase; letter-spacing: 0.8px; font-weight: bold; }
         .api-group-title { padding: 8px 12px 4px; margin: 0; }
         .history-list, .model-selector-container, .api-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 8px 16px; }
         .model-selector-container { padding-bottom: 0; min-height: 0; }
@@ -57,8 +60,11 @@
             display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px;
             cursor: pointer; color: #c4c7c5; font-size: 13.5px; transition: all 0.2s; position: relative; min-height: 38px;
         }
-        .model-option { flex-direction: row; align-items: center; justify-content: flex-start; -webkit-touch-callout: none; }
+        .model-option { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; -webkit-touch-callout: none; }
         .model-option-name { flex: 1; min-width: 0; pointer-events: none; }
+        .model-search-badge, .model-vision-badge { display: flex; align-items: center; flex-shrink: 0; color: #80868b; pointer-events: none; }
+        .model-option:hover .model-search-badge, .model-option:hover .model-vision-badge { color: #fff; }
+        .model-option.active .model-search-badge, .model-option.active .model-vision-badge { color: var(--accent-color); }
         .model-option.dragging { opacity: 0.7; background: #2d2f31; color: var(--accent-color); box-shadow: 0 6px 16px rgba(0,0,0,0.5); cursor: grabbing; }
         .model-selector-container.reordering, .model-selector-container.reordering .model-option { cursor: grabbing; }
         .model-selector-container.reordering .model-option { transition: none; }
@@ -100,7 +106,7 @@
             padding: 4px; border-radius: 4px; transition: all 0.2s;
         }
         .action-btn, .copy-code-btn, .collapse-code-btn {
-            display: flex; background: rgba(30, 31, 32, 0.85); border: 1px solid #3c4043; width: 28px; height: 28px; backdrop-filter: blur(2px);
+            display: flex; background: rgba(30, 31, 32, 0.85); border: 1px solid #3c4043; width: 28px; height: var(--actions-h); backdrop-filter: blur(2px);
         }
         .history-item:hover .history-item-delete, .api-item:hover .api-action-btn { display: flex; }
         .action-btn:hover, .copy-code-btn:hover, .collapse-code-btn:hover, .api-action-btn:hover { color: #fff; background: #2a2b2d; border-color: #80868b; }
@@ -112,34 +118,35 @@
         .action-btn.message-regenerate-btn:hover, .action-btn.message-branch-btn:hover, .action-btn.message-apply-btn:hover, .action-btn.message-give-btn:hover { color: var(--accent-color); border-color: var(--accent-color); background: rgba(168, 199, 250, 0.1); }
 
         /* Chat Area & Messages */
-        .chat-container { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 976px; width: 100%; margin: 0 auto; padding-bottom: 10px; }
-        .message { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; }
-        .message.user { background: var(--user-msg-bg); padding: 10px 14px; border-radius: 12px; }
-        .message.ai { padding: 6px 16px 6px 0; }
-        .message-sender { font-size: 12px; color: #80868b; font-weight: bold; }
-        .message-actions { position: sticky; align-self: flex-end; top: 44px; margin-bottom: -30px; display: none; gap: 4px; z-index: 15; }
+        .chat-container { flex: 1; overflow-y: auto; padding: 4px 20px 8px; display: flex; flex-direction: column; gap: 4px; max-width: 976px; width: 100%; margin: 0 auto; }
+        .message { position: relative; display: flex; flex-direction: column; gap: 0; width: 100%; padding-left: var(--msg-pad-x); padding-right: var(--msg-pad-x); }
+        .message.user { background: var(--user-msg-bg); padding-top: 8px; padding-bottom: 8px; border-radius: 12px; }
+        .message.ai { padding-top: 0; padding-bottom: 0; }
+        /* Sticky row is taken out of the height budget by an exact negative margin,
+           so revealing it on hover never resizes the message. */
+        .message-actions { position: sticky; align-self: flex-end; top: 44px; height: var(--actions-h); margin-bottom: calc(-1 * var(--actions-h)); display: none; gap: 4px; z-index: 15; }
         .message:hover .message-actions { display: flex; }
-        .message-text { line-height: 1.6; }
+        .message-text { line-height: 1.55; }
         .message-text:empty { display: none; }
         .message.user .message-text { white-space: pre-wrap; }
-        .message-text p, .message-text ul, .message-text ol, .message-text blockquote, .message-text pre { margin-bottom: 8px; }
+        .message-text p, .message-text ul, .message-text ol, .message-text blockquote, .message-text pre { margin-bottom: 6px; }
         .message-text p:last-child, .message-text ul:last-child, .message-text ol:last-child, .message-text blockquote:last-child, .message-text pre:last-child { margin-bottom: 0; }
         .message-text strong { color: #fff; }
         .message-text ul, .message-text ol { margin-left: 20px; }
         .message-text code { font-family: monospace; background: #2d3139; padding: 2px 6px; border-radius: 4px; font-size: 14px; color: #f07178; }
 
         /* Code Block Wrapper */
-        .code-block-wrapper { position: relative !important; width: 100% !important; background: #0d0e11; border-radius: 8px; border: 1px solid #1a1c23; margin-bottom: 8px !important; }
+        .code-block-wrapper { position: relative !important; width: 100% !important; background: #0d0e11; border-radius: 8px; border: 1px solid #1a1c23; margin-bottom: 6px !important; }
         .code-actions-container { position: sticky !important; float: right; top: 8px !important; right: 8px !important; margin: 8px 8px -30px 0; display: flex; gap: 6px; z-index: 10; }
         .message-text pre { background: transparent; padding: 12px !important; margin: 0 !important; border: none; }
         .message-text pre code { background: transparent; padding: 0 !important; color: #e3e3e3; font-size: 13px; display: block; white-space: pre-wrap; word-wrap: break-word; }
-        .code-collapsed-label { display: none; padding: 12px; min-height: 44px; color: #c4c7c5; font-family: monospace; font-size: 13px; line-height: 20px; }
+        .code-collapsed-label { display: none; padding: 10px 12px; min-height: 40px; color: #c4c7c5; font-family: monospace; font-size: 13px; line-height: 20px; }
         .code-block-wrapper.collapsed pre { display: none; }
         .code-block-wrapper.collapsed .code-collapsed-label { display: block; }
-        .message-timer { font-size: 11px; color: #80868b; margin-top: 4px; display: inline-block; }
+        .message-timer { font-size: 11px; color: #80868b; margin-top: 2px; display: inline-block; }
 
         /* Inputs & Attachments */
-        .input-area-wrapper { background: var(--bg-color); padding: 10px 20px 20px; width: 100%; }
+        .input-area-wrapper { background: var(--bg-color); padding: 8px 20px 16px; width: 100%; }
         .input-container { max-width: 976px; width: 100%; margin: 0 auto; background: var(--input-bg); border-radius: 26px; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 1px solid #3c4043; }
         .input-row { display: flex; align-items: flex-end; gap: 12px; }
         #promptInput { flex: 1; background: none; border: none; color: var(--text-color); font-size: 16px; line-height: 24px; height: 24px; max-height: 150px; resize: none; outline: none; font-family: inherit; overflow-y: auto; }
@@ -178,19 +185,19 @@
         .attachment-remove { align-self: flex-end; background: rgba(30, 31, 32, 0.85); color: #e3e3e3; border: 1px solid #80868b; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; pointer-events: auto; }
         .attachment-remove:hover { background: rgba(255, 107, 107, 0.2); color: #ff6b6b; border-color: #ff6b6b; }
         .attachment-name { color: white; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; background: rgba(0, 0, 0, 0.6); border-radius: 4px; padding: 4px 6px; backdrop-filter: blur(2px); }
-        .chat-attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .chat-attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 
         .drag-overlay { position: fixed; inset: 0; background: rgba(19, 19, 20, 0.85); display: none; align-items: center; justify-content: center; z-index: 10000; border: 3px dashed var(--accent-color); pointer-events: none; color: var(--accent-color); font-size: 24px; }
         .lightbox { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9); z-index: 10000; overflow: auto; }
         .lightbox.active { display: block; }
         .lightbox-inner { display: inline-flex; min-width: 100%; min-height: 100%; align-items: center; justify-content: center; padding: 20px; }
         
-        .thinking-details { background: #1e1f20; border: 1px solid #3c4043; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
-        .thinking-summary { font-weight: 500; color: #80868b; cursor: pointer; }
+        .thinking-details { background: #1e1f20; border: 1px solid #3c4043; border-radius: 6px; padding: 3px 10px; margin-bottom: 5px; font-size: 13px; }
+        .thinking-summary { font-weight: 500; color: #80868b; cursor: pointer; line-height: 1.35; }
         .thinking-summary:hover { color: var(--accent-color); }
-        .thinking-content { margin-top: 10px; color: #c4c7c5; border-top: 1px dashed #3c4043; padding-top: 10px; line-height: 1.6; }
+        .thinking-content { margin-top: 7px; color: #c4c7c5; border-top: 1px dashed #3c4043; padding-top: 7px; line-height: 1.55; }
 
-        .scroll-nav-container { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 12px; z-index: 150; pointer-events: none; }
+        .scroll-nav-container { position: absolute; right: calc(var(--panel-left) - var(--panel-right) + 20px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 12px; z-index: 150; pointer-events: none; }
         .scroll-nav-btn { pointer-events: auto; display: flex; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #3c4043; background: rgba(30, 31, 32, 0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
 
         /* Mobile Layout */
@@ -199,24 +206,30 @@
         .mobile-header-btn.active { background: var(--accent-color); color: #131314; border-color: var(--accent-color); }
         .mobile-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 95; backdrop-filter: blur(2px); }
 
+        @media (max-width: 1100px) {
+            :root { --panel-left: 260px; --panel-right: 260px; }
+            .sidebar { flex-direction: column; }
+            .sidebar-col-history { border-right: none; border-bottom: 1px solid #2d2f31; }
+        }
+
         @media (max-width: 768px) {
             .app-container { flex-direction: column; }
             .mobile-header { display: flex; order: 1; }
             .scroll-nav-container { display: none !important; }
             .right-panel { order: 2; width: 100% !important; height: 33.33vh !important; border-left: none; border-bottom: 1px solid #2d2f31; flex-direction: row !important; transition: all 0.3s; z-index: 90; }
             .right-panel.closed { height: 0 !important; border-bottom: none !important; opacity: 0 !important; pointer-events: none !important; }
-            .sidebar .api-manager-container, .sidebar .model-selector-container { height: auto !important; border-top: none !important; flex: 1 !important; }
-            .sidebar .api-manager-container { border-top: 1px solid #2d2f31 !important; }
-            .main-content { order: 3; flex: 1; height: auto; }
-            .sidebar { position: fixed; inset: 0 auto 0 0; width: 280px; transform: translateX(-100%); transition: transform 0.3s; z-index: 1000; }
+            .main-content { order: 3; flex: 1; height: auto; padding-right: 0; }
+            .sidebar { position: fixed; inset: 0 auto 0 0; width: 320px; flex-direction: column; transform: translateX(-100%); transition: transform 0.3s; z-index: 1000; }
             .sidebar.open { transform: translateX(0); }
+            .sidebar-col-history { border-bottom: 1px solid #2d2f31; }
             .mobile-overlay.active { display: block; }
         }
         @media (max-width: 480px) {
-            .input-area-wrapper { padding: 10px; }
+            :root { --msg-pad-x: 12px; }
+            .input-area-wrapper { padding: 8px 10px 12px; }
             .input-container { padding: 8px 12px; border-radius: 20px; }
             .attach-btn, .search-btn, .send-btn { width: 32px; height: 32px; }
-            .chat-container { padding: 12px; }
+            .chat-container { padding: 4px 12px 8px; }
         }
     </style>
 </head>
@@ -233,20 +246,18 @@
         </div>
 
         <div class="sidebar">
-            <div class="sidebar-head">
-                <button class="panel-toggle-btn" id="leftPanelToggleBtn" title="Switch panel"></button>
-                <button class="new-chat-btn" id="newChatBtn">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    New Chat
-                </button>
-            </div>
-
-            <div class="sidebar-view" id="historyView">
+            <div class="sidebar-col sidebar-col-history">
+                <div class="sidebar-head">
+                    <button class="new-chat-btn" id="newChatBtn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        New Chat
+                    </button>
+                </div>
                 <div class="history-title">History</div>
                 <div class="history-list" id="historyList"></div>
             </div>
 
-            <div class="sidebar-view" id="apiView" hidden>
+            <div class="sidebar-col sidebar-col-api">
                 <div class="model-selector-container" id="modelSelectContainer"></div>
                 <div class="api-manager-container">
                     <div class="right-panel-title">API Keys</div>
@@ -304,28 +315,8 @@
         const DB_NAME = 'aichats', DB_VERSION = 2, STORE_NAME = 'chats', SP_STORE_NAME = 'system_prompts';
         let db = null, attachedFiles = [], dragCounter = 0, currentChatId = null, isSearchEnabled = false, currentAbortController = null, isGenerating = false;
         let useNetlifyProxy = localStorage.getItem('use_netlify_proxy') === 'true';
-        let leftPanelView = localStorage.getItem('left_panel_view') === 'api' ? 'api' : 'history';
 
-        const LEFT_PANEL_ICONS = {
-            toApi: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="8" x2="20" y2="8"/><circle cx="9" cy="8" r="2.4"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="15" cy="16" r="2.4"/></svg>`,
-            toHistory: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`
-        };
-
-        const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.getElementById('projectsHost'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn'), netlifyProxyToggle = document.getElementById('netlifyProxyToggle'), leftPanelToggleBtn = document.getElementById('leftPanelToggleBtn'), historyView = document.getElementById('historyView'), apiView = document.getElementById('apiView');
-
-        function applyLeftPanelView() {
-            const isApi = leftPanelView === 'api';
-            historyView.hidden = isApi;
-            apiView.hidden = !isApi;
-            leftPanelToggleBtn.innerHTML = isApi ? LEFT_PANEL_ICONS.toHistory : LEFT_PANEL_ICONS.toApi;
-            leftPanelToggleBtn.title = isApi ? 'Show history' : 'Show models & API';
-            localStorage.setItem('left_panel_view', leftPanelView);
-        }
-
-        leftPanelToggleBtn.onclick = () => {
-            leftPanelView = leftPanelView === 'api' ? 'history' : 'api';
-            applyLeftPanelView();
-        };
+        const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.getElementById('projectsHost'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn'), netlifyProxyToggle = document.getElementById('netlifyProxyToggle');
 
         function initDB() {
             return new Promise((resolve, reject) => {
@@ -389,7 +380,13 @@
             const btnCopyCode = e.target.closest('.copy-code-btn');
             if (btnCopyCode) {
                 const code = btnCopyCode.closest('.code-block-wrapper').querySelector('pre code')?.textContent;
-                if (code) { await navigator.clipboard.writeText(code); btnCopyCode.classList.add('copied'); setTimeout(() => btnCopyCode.classList.remove('copied'), 2000); }
+                if (code) {
+                    try {
+                        await navigator.clipboard.writeText(code);
+                        btnCopyCode.classList.add('copied');
+                        setTimeout(() => btnCopyCode.classList.remove('copied'), 2000);
+                    } catch (err) {}
+                }
                 return;
             }
             const btnCollapseCode = e.target.closest('.collapse-code-btn');
@@ -402,7 +399,7 @@
             const btnApply = e.target.closest('.message-apply-btn');
             if (btnApply) {
                 const text = await answerTextOf(btnApply.closest('.message'));
-                await applyAnswerToProject(text);
+                try { await applyAnswerToProject(text); } catch (err) {}
                 btnApply.classList.add('applied');
                 setTimeout(() => btnApply.classList.remove('applied'), 2000);
                 return;
@@ -410,16 +407,19 @@
             const btnGive = e.target.closest('.message-give-btn');
             if (btnGive) {
                 const text = await answerTextOf(btnGive.closest('.message'));
-                giveRequestedFiles(text);
+                try { giveRequestedFiles(text); } catch (err) {}
                 btnGive.classList.add('copied');
                 setTimeout(() => btnGive.classList.remove('copied'), 2000);
                 return;
             }
             const btnCopy = e.target.closest('.message-copy-btn');
             if (btnCopy) {
-                const msgEl = btnCopy.closest('.message');
-                const txt = await answerTextOf(msgEl);
-                await navigator.clipboard.writeText(txt || ''); btnCopy.classList.add('copied'); setTimeout(() => btnCopy.classList.remove('copied'), 2000);
+                const txt = await answerTextOf(btnCopy.closest('.message'));
+                try {
+                    await navigator.clipboard.writeText(txt || '');
+                    btnCopy.classList.add('copied');
+                    setTimeout(() => btnCopy.classList.remove('copied'), 2000);
+                } catch (err) {}
                 return;
             }
             const btnBranch = e.target.closest('.message-branch-btn');
@@ -452,7 +452,7 @@
                 try {
                     const base64Data = await fileToBase64(file);
                     attachedFiles.push({ name: file.name, mimeType: file.type || 'application/octet-stream', base64Data });
-                } catch(err) { console.error(err); }
+                } catch (err) {}
             }
             renderAttachments();
         }
@@ -512,6 +512,7 @@
 
                 const activeType = activeApiObj.type || 'gemini';
                 const endpoint = (useNetlifyProxy && (activeType === 'grok' || activeType === 'openrouter')) ? NETLIFY_URL : WORKER_URL;
+                const searchOn = useWebSearch && !!modelEntry?.search;
 
                 currentAbortController = new AbortController();
                 setGeneratingState(true);
@@ -522,7 +523,7 @@
                 const response = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-                    body: JSON.stringify({ contents: apiContents, model: apiModelId, webSearch: useWebSearch, key: activeApiObj.key, apiType: activeType, accountId: activeApiObj.accountId || '' }),
+                    body: JSON.stringify({ contents: apiContents, model: apiModelId, webSearch: searchOn, key: activeApiObj.key, apiType: activeType, accountId: activeApiObj.accountId || '' }),
                     signal: currentAbortController.signal
                 });
 
@@ -625,9 +626,9 @@
             if (!prompt && !attachedFiles.length) return;
 
             const activeApiObj = getActiveApiObject();
-            if (!activeApiObj?.key) return alert('Please add and select an API key in the left panel first.');
+            if (!activeApiObj?.key) return;
             const requiredType = getRequiredApiTypeForModel(model);
-            if ((activeApiObj.type || 'gemini') !== requiredType) return alert(`This model requires a ${API_TYPES[requiredType].label} API key. Add one via "Add API".`);
+            if ((activeApiObj.type || 'gemini') !== requiredType) return;
 
             clearAllTimers();
             const userTextToShow = prompt, userMsgId = Date.now().toString();
@@ -680,7 +681,6 @@
                     <button class="action-btn message-regenerate-btn" title="Regenerate"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>${applyGiveButtons}
                     <button class="action-btn message-delete-btn" title="Delete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
                 </div>
-                ${isUser ? `<span class="message-sender">${sender}</span>` : ''}
                 ${contentHTML}${attachmentsHTML}
                 ${type === 'ai' ? '<div class="message-timer"></div>' : ''}`;
             chatContainer.appendChild(msg); chatContainer.scrollTop = chatContainer.scrollHeight;
@@ -791,11 +791,10 @@
             updateHeaderButtonHighlights();
         }
 
-        // Kept under the old name: models.js calls this to reveal the API manager,
-        // which now lives in the left panel instead of a right-hand panel.
+        // Kept under the old name: models.js calls this to reveal the API manager.
+        // The API manager is always visible in the left sidebar now, so this only
+        // opens the drawer on small screens.
         function setRightPanelClosedState(isClosed) {
-            leftPanelView = 'api';
-            applyLeftPanelView();
             if (window.innerWidth <= 768) {
                 sidebar.classList.add('open');
                 mobileOverlay.classList.add('active');
@@ -838,7 +837,6 @@
         scrollDownBtn.onclick = () => handleScrollBtn('down');
 
         async function initializeApp() {
-            applyLeftPanelView();
             initModelsAndApi();
             await initProjects();
             setProjectsPanelClosed(localStorage.getItem('projects_panel_closed') === 'true');
@@ -846,7 +844,7 @@
                 await initDB(); await loadHistory();
                 const lastChatId = localStorage.getItem('active_chat_id');
                 if (lastChatId) await restoreChat(lastChatId); else startNewChat();
-            } catch (err) { console.error(err); startNewChat(); }
+            } catch (err) { startNewChat(); }
             updateHeaderButtonHighlights(); adjustInputHeight();
         }
 
