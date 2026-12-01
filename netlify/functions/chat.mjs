@@ -167,12 +167,12 @@ export default async (req) => {
                 if (selectedModel.startsWith('openai/gpt-oss')) {
                     requestBody.max_completion_tokens = 32768;
                     requestBody.reasoning_effort = 'low';
-                    if (useSearch) requestBody.tools = [{ type: 'browser_search' }];
                 } else {
                     requestBody.max_completion_tokens = 16384;
                     requestBody.reasoning_format = 'parsed';
                     requestBody.reasoning_effort = 'low';
                 }
+                if (useSearch) requestBody.tools = [{ type: 'browser_search' }];
             }
 
             if (provider === 'openrouter' && useSearch) {
@@ -219,7 +219,6 @@ export default async (req) => {
         };
 
         const isRobotics = selectedModel.includes('robotics');
-        const isGemma = selectedModel.startsWith('gemma');
 
         if (selectedModel.startsWith('gemini') && !isRobotics) {
             geminiRequestBody.generationConfig = {
@@ -253,7 +252,7 @@ export default async (req) => {
             };
         }
 
-        if (useSearch && !isGemma && !isRobotics) {
+        if (useSearch) {
             geminiRequestBody.tools = [
                 {
                     googleSearch: {}
