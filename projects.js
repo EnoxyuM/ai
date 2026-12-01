@@ -47,6 +47,9 @@ const MIME_TYPES = {
     wasm: 'application/wasm', gltf: 'model/gltf+json', glb: 'model/gltf-binary', pdf: 'application/pdf'
 };
 
+const DELETE_LINE = /^\s*!!!\s*d(?:elete)?\s+(.+?)\s*$/i;
+const REQUEST_GLOBAL = /!!!\s*r(?:equest)?\s+([^\n]+)/gi;
+
 function fileExt(path) {
     const m = String(path).toLowerCase().match(/\.([a-z0-9]+)$/);
     return m ? m[1] : '';
@@ -317,7 +320,7 @@ function finishRename(cancel) {
         }
         renderProjects();
     };
-    save().catch(err => { console.error(err); renderProjects(); });
+    save().catch(() => { renderProjects(); });
 }
 
 function stripThinking(text) {
@@ -328,6 +331,10 @@ function stripThinking(text) {
 
 function normalizePath(raw) {
     return String(raw || '').trim().replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+}
+
+function splitPaths(raw) {
+    return String(raw || '').split(',').map(normalizePath).filter(Boolean);
 }
 
 function looksLikePath(line) {
@@ -346,10 +353,9 @@ function parseAnswerBlocks(text) {
 
     let i = 0;
     while (i < lines.length) {
-        const del = lines[i].match(/^\s*!!!\s*delete\s+(.+?)\s*$/i);
+        const del = lines[i].match(DELETE_LINE);
         if (del) {
-            const path = normalizePath(del[1]);
-            if (path) deletions.push(path);
+            splitPaths(del[1]).forEach(path => { if (!deletions.includes(path)) deletions.push(path); });
             i++;
             continue;
         }
@@ -389,10 +395,9 @@ function parseClipboardBlocks(text) {
 
     let i = 0;
     while (i < lines.length) {
-        const del = lines[i].match(/^\s*!!!\s*delete\s+(.+?)\s*$/i);
+        const del = lines[i].match(DELETE_LINE);
         if (del) {
-            const path = normalizePath(del[1]);
-            if (path) deletions.push(path);
+            splitPaths(del[1]).forEach(path => { if (!deletions.includes(path)) deletions.push(path); });
             i++;
             continue;
         }
@@ -430,13 +435,10 @@ function parseClipboardBlocks(text) {
 function parseRequestedFiles(text) {
     const src = stripThinking(text);
     const requested = [];
-    const re = /!!!\s*request\s+([^\n]+)/gi;
+    REQUEST_GLOBAL.lastIndex = 0;
     let m;
-    while ((m = re.exec(src)) !== null) {
-        m[1].split(',').forEach(part => {
-            const path = normalizePath(part);
-            if (path && !requested.includes(path)) requested.push(path);
-        });
+    while ((m = REQUEST_GLOBAL.exec(src)) !== null) {
+        splitPaths(m[1]).forEach(path => { if (!requested.includes(path)) requested.push(path); });
     }
     return requested;
 }
@@ -444,10 +446,7 @@ function parseRequestedFiles(text) {
 async function applyAnswerToProject(text) {
     const parsed = parseAnswerBlocks(text);
     const parsedPaths = Object.keys(parsed.files);
-    if (!parsedPaths.length && !parsed.deletions.length) {
-        alert('No file blocks or "!!! delete" commands found in this answer.');
-        return;
-    }
+    if (!parsedPaths.length && !parsed.deletions.length) return;
 
     let project = getActiveProject();
     if (!project) {
@@ -496,20 +495,17 @@ async function applyAnswerToProject(text) {
 
 function giveRequestedFiles(text) {
     const requested = parseRequestedFiles(text);
-    if (!requested.length) { alert('No "!!! request" commands found in this answer.'); return; }
+    if (!requested.length) return;
 
     const files = currentFiles();
     const chunks = [];
-    const missing = [];
     requested.forEach(path => {
         if (Object.prototype.hasOwnProperty.call(files, path)) {
             chunks.push('```' + path + '\n' + files[path] + '\n```');
-        } else {
-            missing.push(path);
         }
     });
 
-    if (!chunks.length) { alert('Not found in the current version: ' + missing.join(', ')); return; }
+    if (!chunks.length) return;
 
     const input = document.getElementById('promptInput');
     if (!input) return;
@@ -517,7 +513,6 @@ function giveRequestedFiles(text) {
     input.value = input.value.trim() ? input.value.replace(/\s+$/, '') + '\n\n' + block + '\n' : block + '\n';
     input.dispatchEvent(new Event('input'));
     input.focus();
-    if (missing.length) console.warn('Requested files not found:', missing);
 }
 
 async function newProjectFromClipboard() {
@@ -525,11 +520,10 @@ async function newProjectFromClipboard() {
     try {
         text = await navigator.clipboard.readText();
     } catch (err) {
-        alert('Clipboard read denied: ' + err.message);
         return;
     }
     const parsed = parseClipboardBlocks(text);
-    if (!Object.keys(parsed.files).length) { alert('No file blocks found in the clipboard.'); return; }
+    if (!Object.keys(parsed.files).length) return;
     parsed.deletions.forEach(path => { delete parsed.files[path]; });
     await createProject(parsed.files);
 }
@@ -537,13 +531,11 @@ async function newProjectFromClipboard() {
 async function copyProjectToClipboard() {
     const files = currentFiles();
     const paths = Object.keys(files);
-    if (!paths.length) { alert('Current project has no files.'); return; }
+    if (!paths.length) return;
     const text = paths.map(path => path + '\n```\n' + files[path] + '\n```').join('\n');
     try {
         await navigator.clipboard.writeText(text);
-    } catch (err) {
-        alert('Clipboard write denied: ' + err.message);
-    }
+    } catch (err) {}
 }
 
 /* ---------- runtime preview ---------- */
@@ -820,16 +812,15 @@ function closePreview() {
 
 function runProject() {
     const files = currentFiles();
-    if (!Object.keys(files).length) { alert('Current project has no files.'); return; }
+    if (!Object.keys(files).length) return;
 
     let bundle;
     try {
         bundle = buildPreviewBundle(files);
     } catch (err) {
-        alert('Build failed: ' + err.message);
         return;
     }
-    if (!bundle) { alert('No index.html in the current project.'); return; }
+    if (!bundle) return;
 
     closePreview();
 
@@ -907,22 +898,22 @@ function bindListEvents(list, selector, kind, onSelect, onDelete) {
         const item = e.target.closest(selector);
         if (!item) return;
         e.preventDefault();
-        onDelete(item.dataset.id).catch(err => console.error(err));
+        onDelete(item.dataset.id).catch(() => {});
     });
 }
 
 function bindProjectsEvents() {
     const newBtn = document.getElementById('newProjectBtn');
-    if (newBtn) newBtn.onclick = () => { createProject().catch(err => console.error(err)); };
+    if (newBtn) newBtn.onclick = () => { createProject().catch(() => {}); };
 
     const fromBufferBtn = document.getElementById('newFromBufferBtn');
-    if (fromBufferBtn) fromBufferBtn.onclick = () => { newProjectFromClipboard().catch(err => console.error(err)); };
+    if (fromBufferBtn) fromBufferBtn.onclick = () => { newProjectFromClipboard().catch(() => {}); };
 
     const toBufferBtn = document.getElementById('copyToBufferBtn');
-    if (toBufferBtn) toBufferBtn.onclick = () => { copyProjectToClipboard().catch(err => console.error(err)); };
+    if (toBufferBtn) toBufferBtn.onclick = () => { copyProjectToClipboard().catch(() => {}); };
 
     const runBtn = document.getElementById('runProjectBtn');
-    if (runBtn) runBtn.onclick = () => { try { runProject(); } catch (err) { alert('Run failed: ' + err.message); } };
+    if (runBtn) runBtn.onclick = () => { runProject(); };
 
     bindListEvents(document.getElementById('projectsList'), '.project-item', 'project', selectProject, deleteProject);
     bindListEvents(document.getElementById('versionsList'), '.version-item', 'version', selectVersion, deleteVersion);
@@ -940,7 +931,6 @@ async function initProjects() {
         const storedVersion = localStorage.getItem(ACTIVE_VERSION_KEY);
         activeVersionId = versionsOf(activeProjectId).some(v => v.id === storedVersion) ? storedVersion : null;
     } catch (err) {
-        console.error(err);
         projectsCache = [];
         versionsCache = [];
         activeProjectId = null;
