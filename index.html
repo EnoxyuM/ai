@@ -89,7 +89,8 @@
 
         /* Project preview */
         .preview-overlay { position: fixed; inset: 0; z-index: 10050; background: var(--bg-color); }
-        .preview-frame { display: block; width: 100%; height: 100%; border: none; background: #fff; }
+        .preview-frame { display: block; width: 100%; height: 100%; border: none; background: var(--bg-color); opacity: 0; transition: opacity 0.12s linear; }
+        .preview-overlay.ready .preview-frame { opacity: 1; }
         .preview-close { position: absolute; right: 16px; bottom: 16px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; padding: 4px; background: rgba(30, 31, 32, 0.9); border: 1px solid #3c4043; color: #c4c7c5; border-radius: 4px; cursor: pointer; backdrop-filter: blur(2px); box-shadow: 0 4px 12px rgba(0,0,0,0.45); transition: all 0.2s; }
         .preview-close:hover { color: #ff6b6b; background: rgba(255,107,107,0.15); border-color: #ff6b6b; }
 
