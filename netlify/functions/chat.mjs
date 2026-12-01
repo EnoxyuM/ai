@@ -1,7 +1,6 @@
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const XAI_API_URL = 'https://api.x.ai/v1/chat/completions';
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODELSCOPE_API_URL = 'https://api-inference.modelscope.cn/v1/chat/completions';
 
 function jsonError(message, status, corsHeaders, extra = {}) {
     return new Response(JSON.stringify({ error: message, ...extra }), {
@@ -82,8 +81,9 @@ export default async (req) => {
         const selectedModel = model || 'gemini-3.5-flash';
         const trimmedKey = key.trim();
         const lowerKey = trimmedKey.toLowerCase();
+        const useSearch = webSearch === true;
 
-        const OPENAI_TYPES = ['grok', 'openrouter', 'modelscope', 'cloudflare'];
+        const OPENAI_TYPES = ['grok', 'openrouter', 'cloudflare'];
         const isOpenAiCompatible = OPENAI_TYPES.includes(apiType)
             || selectedModel.startsWith('qwen')
             || selectedModel.startsWith('grok')
@@ -94,8 +94,6 @@ export default async (req) => {
 
             if (apiType === 'openrouter') {
                 provider = 'openrouter'; apiUrl = OPENROUTER_API_URL;
-            } else if (apiType === 'modelscope') {
-                provider = 'modelscope'; apiUrl = MODELSCOPE_API_URL;
             } else if (apiType === 'cloudflare' || selectedModel.startsWith('@cf/')) {
                 provider = 'cloudflare';
                 const acc = (accountId || '').trim();
@@ -166,11 +164,10 @@ export default async (req) => {
             if (provider === 'openrouter') requestBody.reasoning = { enabled: true };
 
             if (provider === 'groq') {
-                // Groq default max_completion_tokens is only 1024 and reasoning counts inside it.
                 if (selectedModel.startsWith('openai/gpt-oss')) {
-                    // GPT-OSS does NOT support reasoning_format; reasoning comes in `reasoning`.
                     requestBody.max_completion_tokens = 32768;
                     requestBody.reasoning_effort = 'low';
+                    if (useSearch) requestBody.tools = [{ type: 'browser_search' }];
                 } else {
                     requestBody.max_completion_tokens = 16384;
                     requestBody.reasoning_format = 'parsed';
@@ -178,9 +175,18 @@ export default async (req) => {
                 }
             }
 
+            if (provider === 'openrouter' && useSearch) {
+                requestBody.tools = [{ type: 'openrouter:web_search' }];
+            }
+
             if (provider === 'cloudflare') {
-                requestBody.max_completion_tokens = 32768;
-                if (selectedModel.startsWith('@cf/qwen/')) requestBody.reasoning_effort = 'medium';
+                if (selectedModel === '@cf/qwen/qwen3.8-27b') {
+                    requestBody.max_completion_tokens = 32768;
+                    requestBody.reasoning_effort = 'medium';
+                } else {
+                    requestBody.max_tokens = 4096;
+                }
+                if (useSearch) requestBody.web_search_options = {};
             }
 
             const response = await fetch(apiUrl, {
@@ -212,7 +218,10 @@ export default async (req) => {
             contents: contents
         };
 
-        if (selectedModel.startsWith('gemini')) {
+        const isRobotics = selectedModel.includes('robotics');
+        const isGemma = selectedModel.startsWith('gemma');
+
+        if (selectedModel.startsWith('gemini') && !isRobotics) {
             geminiRequestBody.generationConfig = {
                 temperature: 1.0,
                 maxOutputTokens: 65536,
@@ -221,16 +230,16 @@ export default async (req) => {
                 }
             };
 
-            if (selectedModel.includes('3.5') || selectedModel.includes('3.1')) {
-                geminiRequestBody.generationConfig.thinkingConfig.thinkingLevel = "high";
+            const thinking = geminiRequestBody.generationConfig.thinkingConfig;
+
+            if (selectedModel.startsWith('gemini-4')) {
+                thinking.thinkingLevel = "high";
+            } else if (selectedModel.includes('3.5') || selectedModel.includes('3.1')) {
+                thinking.thinkingLevel = "high";
             } else if (selectedModel.includes('gemini-3')) {
-                if (selectedModel.includes('flash')) {
-                    geminiRequestBody.generationConfig.thinkingConfig.thinkingLevel = "medium";
-                } else {
-                    geminiRequestBody.generationConfig.thinkingConfig.thinkingLevel = "high";
-                }
+                thinking.thinkingLevel = selectedModel.includes('flash') ? "medium" : "high";
             } else if (selectedModel.includes('2.5')) {
-                geminiRequestBody.generationConfig.thinkingConfig.thinkingBudget = 16384;
+                thinking.thinkingBudget = 16384;
             }
         }
 
@@ -244,7 +253,7 @@ export default async (req) => {
             };
         }
 
-        if (webSearch === true) {
+        if (useSearch && !isGemma && !isRobotics) {
             geminiRequestBody.tools = [
                 {
                     googleSearch: {}
