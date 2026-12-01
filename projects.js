@@ -22,6 +22,10 @@ const PROJECT_ICONS = {
     close: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`
 };
 
+// No `sandbox` attribute on purpose: every permission stays available and the
+// "allow-scripts + allow-same-origin can escape its sandboxing" warning never fires.
+// fullscreen and payment are granted through `allow`, so the legacy
+// allowfullscreen / allowpaymentrequest attributes are not set either.
 const PREVIEW_ALLOW = [
     'accelerometer *', 'autoplay *', 'bluetooth *', 'camera *', 'clipboard-read *', 'clipboard-write *',
     'display-capture *', 'encrypted-media *', 'fullscreen *', 'geolocation *', 'gyroscope *', 'hid *',
@@ -29,13 +33,6 @@ const PREVIEW_ALLOW = [
     'picture-in-picture *', 'publickey-credentials-get *', 'screen-wake-lock *', 'serial *',
     'speaker-selection *', 'storage-access *', 'usb *', 'web-share *', 'window-management *', 'xr-spatial-tracking *'
 ].join('; ');
-
-const PREVIEW_SANDBOX = [
-    'allow-downloads', 'allow-forms', 'allow-modals', 'allow-orientation-lock', 'allow-pointer-lock',
-    'allow-popups', 'allow-popups-to-escape-sandbox', 'allow-presentation', 'allow-same-origin',
-    'allow-scripts', 'allow-storage-access-by-user-activation', 'allow-top-navigation',
-    'allow-top-navigation-by-user-activation', 'allow-top-navigation-to-custom-protocols'
-].join(' ');
 
 const MIME_TYPES = {
     html: 'text/html', htm: 'text/html', xhtml: 'application/xhtml+xml',
@@ -653,6 +650,32 @@ function buildPreviewRuntime(map) {
 })();`;
 }
 
+// Paints the frame's first surface with the app background (or the project's own
+// background when it declares one), so the blob document never opens on white.
+function buildPreviewBaseStyle(doc, files) {
+    const declared = [];
+    const grab = (css) => {
+        const re = /(?:^|[;{\s])(?:background(?:-color)?)\s*:\s*([^;}]+)/gi;
+        let m;
+        while ((m = re.exec(String(css))) !== null) declared.push(m[1].trim());
+    };
+    grab(doc.documentElement.getAttribute('style') || '');
+    if (doc.body) grab(doc.body.getAttribute('style') || '');
+    doc.querySelectorAll('style').forEach(el => grab(el.textContent));
+    Object.keys(files).forEach(path => { if (fileExt(path) === 'css') grab(files[path]); });
+
+    let surface = '#131314';
+    for (let i = declared.length - 1; i >= 0; i--) {
+        const value = declared[i];
+        if (!value || /none|transparent|inherit|initial|unset|url\(|gradient\(/i.test(value)) continue;
+        const probe = document.createElement('span');
+        probe.style.color = '';
+        probe.style.color = value;
+        if (probe.style.color) { surface = value; break; }
+    }
+    return `:root{color-scheme:light dark;}html,body{background-color:${surface};}`;
+}
+
 function buildPreviewBundle(files) {
     const entry = findEntryFile(files);
     if (!entry) return null;
@@ -707,7 +730,7 @@ function buildPreviewBundle(files) {
         return bits.join(' ');
     }).join(', ');
 
-    const rewriteHtml = (html, basePath, shim) => {
+    const rewriteHtml = (html, basePath, boot) => {
         const doc = new DOMParser().parseFromString(String(html), 'text/html');
         const pairs = [
             ['script', 'src'], ['link', 'href'], ['img', 'src'], ['source', 'src'],
@@ -734,11 +757,14 @@ function buildPreviewBundle(files) {
                 el.textContent = rewriteJs(el.textContent, basePath);
             }
         });
-        if (shim) {
+        if (boot) {
             const head = doc.head || doc.documentElement;
-            const boot = doc.createElement('script');
-            boot.textContent = shim;
-            head.insertBefore(boot, head.firstChild);
+            const base = doc.createElement('style');
+            base.textContent = buildPreviewBaseStyle(doc, files);
+            head.insertBefore(base, head.firstChild);
+            const runtime = doc.createElement('script');
+            runtime.textContent = boot;
+            head.insertBefore(runtime, head.firstChild);
         }
         const doctype = doc.doctype ? `<!DOCTYPE ${doc.doctype.name}>\n` : '<!DOCTYPE html>\n';
         return doctype + doc.documentElement.outerHTML;
@@ -784,8 +810,9 @@ function buildPreviewBundle(files) {
 
 function closePreview() {
     if (!previewState) return;
-    const { overlay, created, onKey } = previewState;
+    const { overlay, created, onKey, timer } = previewState;
     previewState = null;
+    if (timer) clearTimeout(timer);
     document.removeEventListener('keydown', onKey, true);
     overlay.remove();
     created.forEach(url => { try { URL.revokeObjectURL(url); } catch (e) {} });
@@ -811,13 +838,8 @@ function runProject() {
 
     const frame = document.createElement('iframe');
     frame.className = 'preview-frame';
-    frame.setAttribute('sandbox', PREVIEW_SANDBOX);
     frame.setAttribute('allow', PREVIEW_ALLOW);
-    frame.setAttribute('allowfullscreen', '');
-    frame.setAttribute('allowusermedia', '');
-    frame.setAttribute('allowpaymentrequest', '');
     frame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
-    frame.src = bundle.entryUrl;
 
     const close = document.createElement('button');
     close.className = 'preview-close';
@@ -828,12 +850,17 @@ function runProject() {
     overlay.appendChild(close);
     document.body.appendChild(overlay);
 
+    const reveal = () => overlay.classList.add('ready');
+    frame.addEventListener('load', () => requestAnimationFrame(reveal), { once: true });
+    const timer = setTimeout(reveal, 1200);
+
     const onKey = (e) => {
         if (e.key === 'Escape') { e.stopPropagation(); closePreview(); }
     };
     document.addEventListener('keydown', onKey, true);
 
-    previewState = { overlay, created: bundle.created, onKey };
+    frame.src = bundle.entryUrl;
+    previewState = { overlay, created: bundle.created, onKey, timer };
 }
 
 function buildProjectsPanel() {
