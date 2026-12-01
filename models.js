@@ -1,50 +1,41 @@
 const AVAILABLE_MODELS = [
-    { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', api: 'gemini' },
-    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', api: 'gemini' },
-    { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', api: 'gemini' },
-    { id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash', api: 'gemini' },
-    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', api: 'gemini' },
-    { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', api: 'gemini' },
-    { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash', api: 'gemini' },
-    { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', api: 'gemini' },
-    { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash Lite', api: 'gemini' },
-    { id: 'gemini-robotics-er-2-preview', name: 'Gemini Robotics ER 2 Preview', api: 'gemini' },
-    { id: 'gemma-4-31b-it', name: 'Gemma 4 31B', api: 'gemini' },
-    { id: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B', api: 'gemini' },
-    { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', api: 'grok' },
-    { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', api: 'grok' },
-    { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', api: 'grok' },
-    { id: 'baidu/ernie-5.5-flash-preview:free', name: 'ERNIE 5.5 Flash Preview (OpenRouter)', api: 'openrouter' },
-    { id: 'liquid/lfm-3-1.7b:free', name: 'LFM 3 1.7B (OpenRouter)', api: 'openrouter' },
-    { id: 'particle-ai/particle-1:free', name: 'Particle 1 (OpenRouter)', api: 'openrouter' },
-    { id: 'recursive/flint-v1.0:free', name: 'Flint v1.0 (OpenRouter)', api: 'openrouter' },
-    { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL (OpenRouter)', api: 'openrouter' },
-    { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Nemotron 3.5 Lightning (OpenRouter)', api: 'openrouter' },
-    { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron 3 Ultra 550B (OpenRouter)', api: 'openrouter' },
-    { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni 30B (OpenRouter)', api: 'openrouter' },
-    { id: 'google/gemma-4-26b-a4b-it:free', name: 'Gemma 4 26B A4B (OpenRouter)', api: 'openrouter' },
-    { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B (OpenRouter)', api: 'openrouter' },
-    { id: '@cf/openai/gpt-oss-120b', name: 'GPT-OSS 120B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/qwen/qwen3-30b-a3b-fp8', name: 'Qwen3 30B A3B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/meta/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout 17B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/mistralai/mistral-small-3.1-24b-instruct', name: 'Mistral Small 3.1 24B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/qwen/qwq-32b', name: 'QwQ 32B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/qwen/qwen2.5-coder-32b-instruct', name: 'Qwen2.5 Coder 32B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', name: 'DeepSeek R1 Distill Qwen 32B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'Llama 3.3 70B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/meta/llama-3.2-1b-instruct', name: 'Llama 3.2 1B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/meta/llama-3.2-3b-instruct', name: 'Llama 3.2 3B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/meta/llama-3.1-8b-instruct-fp8', name: 'Llama 3.1 8B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/mistral/mistral-7b-instruct-v0.2-lora', name: 'Mistral 7B v0.2 LoRA (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/google/gemma-4-26b-a4b-it', name: 'Gemma 4 26B A4B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/nvidia/nemotron-3-120b-a12b', name: 'Nemotron 3 120B A12B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/zai-org/glm-4.7-flash', name: 'GLM 4.7 Flash (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/ibm-granite/granite-4.0-h-micro', name: 'Granite 4.0 H Micro (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/aisingapore/gemma-sea-lion-v4-27b-it', name: 'Gemma SEA-LION v4 27B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/openai/gpt-oss-20b', name: 'GPT-OSS 20B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/swiss-ai/apertus-v1.5-8b', name: 'Apertus v1.5 8B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/utter-project/eurollm-9b-it', name: 'EuroLLM 9B (Cloudflare)', api: 'cloudflare' },
-    { id: '@cf/qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Cloudflare)', api: 'cloudflare' }
+    { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', api: 'gemini', search: false, vision: true },
+    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', api: 'gemini', search: false, vision: true },
+    { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', api: 'gemini', search: false, vision: true },
+    { id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash', api: 'gemini', search: false, vision: true },
+    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', api: 'gemini', search: false, vision: true },
+    { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', api: 'gemini', search: false, vision: true },
+    { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash', api: 'gemini', search: false, vision: true },
+    { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', api: 'gemini', search: true, vision: true },
+    { id: 'gemini-robotics-er-2-preview', name: 'Gemini Robotics ER 2 Preview', api: 'gemini', search: true, vision: true },
+    { id: 'gemma-4-31b-it', name: 'Gemma 4 31B', api: 'gemini', search: false, vision: true },
+    { id: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B', api: 'gemini', search: false, vision: true },
+    { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', api: 'grok', search: false, vision: true },
+    { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', api: 'grok', search: true, vision: false },
+    { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', api: 'grok', search: true, vision: false },
+    { id: 'baidu/ernie-5.5-flash-preview:free', name: 'ERNIE 5.5 Flash Preview (OpenRouter)', api: 'openrouter', search: true, vision: false },
+    { id: 'liquid/lfm-3-1.7b:free', name: 'LFM 3 1.7B (OpenRouter)', api: 'openrouter', search: true, vision: false },
+    { id: 'particle-ai/particle-1:free', name: 'Particle 1 (OpenRouter)', api: 'openrouter', search: true, vision: true },
+    { id: 'recursive/flint-v1.0:free', name: 'Flint v1.0 (OpenRouter)', api: 'openrouter', search: true, vision: false },
+    { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL (OpenRouter)', api: 'openrouter', search: true, vision: true },
+    { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Nemotron 3.5 Lightning (OpenRouter)', api: 'openrouter', search: true, vision: false },
+    { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron 3 Ultra 550B (OpenRouter)', api: 'openrouter', search: true, vision: false },
+    { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni 30B (OpenRouter)', api: 'openrouter', search: true, vision: true },
+    { id: 'google/gemma-4-26b-a4b-it:free', name: 'Gemma 4 26B A4B (OpenRouter)', api: 'openrouter', search: false, vision: true },
+    { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B (OpenRouter)', api: 'openrouter', search: false, vision: true },
+    { id: '@cf/openai/gpt-oss-120b', name: 'GPT-OSS 120B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/meta/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout 17B (Cloudflare)', api: 'cloudflare', search: false, vision: true },
+    { id: '@cf/mistralai/mistral-small-3.1-24b-instruct', name: 'Mistral Small 3.1 24B (Cloudflare)', api: 'cloudflare', search: false, vision: true },
+    { id: '@cf/qwen/qwen2.5-coder-32b-instruct', name: 'Qwen2.5 Coder 32B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'Llama 3.3 70B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/meta/llama-3.2-3b-instruct', name: 'Llama 3.2 3B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/mistral/mistral-7b-instruct-v0.2-lora', name: 'Mistral 7B v0.2 LoRA (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/google/gemma-4-26b-a4b-it', name: 'Gemma 4 26B A4B (Cloudflare)', api: 'cloudflare', search: false, vision: true },
+    { id: '@cf/zai-org/glm-4.7-flash', name: 'GLM 4.7 Flash (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/ibm-granite/granite-4.0-h-micro', name: 'Granite 4.0 H Micro (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/aisingapore/gemma-sea-lion-v4-27b-it', name: 'Gemma SEA-LION v4 27B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/openai/gpt-oss-20b', name: 'GPT-OSS 20B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
+    { id: '@cf/qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Cloudflare)', api: 'cloudflare', search: false, vision: true }
 ];
 
 const API_TYPES = {
@@ -69,7 +60,9 @@ let suppressModelClick = false;
 const SVG_ICONS = {
     share: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
     edit: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
-    delete: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`
+    delete: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+    web: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+    image: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`
 };
 
 function applySavedModelOrder() {
@@ -247,6 +240,8 @@ function renderModelSelector() {
         AVAILABLE_MODELS.map(m => `
             <div class="model-option ${m.id === selectedModel ? 'active' : ''}" data-value="${m.id}" title="${escapeHTML(m.name)}">
                 <div class="model-option-name">${escapeHTML(m.name)}</div>
+                ${m.vision ? `<span class="model-vision-badge">${SVG_ICONS.image}</span>` : ''}
+                ${m.search ? `<span class="model-search-badge">${SVG_ICONS.web}</span>` : ''}
             </div>
         `).join('');
 }
@@ -425,10 +420,12 @@ function initEventsAndDelegation() {
                 let param = `${cfg.sharePrefix}${String(api.name.length).padStart(2, '0')}${api.name}`;
                 if (cfg.needsAccountId) param += `${String((api.accountId || '').length).padStart(2, '0')}${api.accountId || ''}`;
                 param += api.key;
-                await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}?k=${param}`);
-                const shareBtn = item.querySelector('.share');
-                shareBtn.style.color = 'var(--accent-color)';
-                setTimeout(() => shareBtn.style.color = '', 1500);
+                try {
+                    await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}?k=${param}`);
+                    const shareBtn = item.querySelector('.share');
+                    shareBtn.style.color = 'var(--accent-color)';
+                    setTimeout(() => shareBtn.style.color = '', 1500);
+                } catch (err) {}
             } else if (e.target.closest('.edit')) {
                 editingApiId = id;
                 newApiType = api.type || 'gemini';
