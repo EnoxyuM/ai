@@ -22,10 +22,6 @@ const PROJECT_ICONS = {
     close: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`
 };
 
-// No `sandbox` attribute on purpose: every permission stays available and the
-// "allow-scripts + allow-same-origin can escape its sandboxing" warning never fires.
-// fullscreen and payment are granted through `allow`, so the legacy
-// allowfullscreen / allowpaymentrequest attributes are not set either.
 const PREVIEW_ALLOW = [
     'accelerometer *', 'autoplay *', 'bluetooth *', 'camera *', 'clipboard-read *', 'clipboard-write *',
     'display-capture *', 'encrypted-media *', 'fullscreen *', 'geolocation *', 'gyroscope *', 'hid *',
