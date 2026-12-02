@@ -264,7 +264,11 @@
                     <div class="api-list" id="apiList"></div>
                     <label class="proxy-toggle" title="Send Groq / Groq and OpenRouter requests through the Netlify function (US region) instead of the Cloudflare worker">
                         <input type="checkbox" id="netlifyProxyToggle">
-                        <span>Use Proxy</span>
+                        <span>Proxy</span>
+                    </label>
+                    <label class="proxy-toggle" id="specialPromptLabel" title="Prepend the full-files instruction to the task sent to the agent" hidden>
+                        <input type="checkbox" id="specialPromptToggle">
+                        <span>Special Prompt</span>
                     </label>
                     <div class="api-add-container">
                         <button class="api-add-trigger-btn" id="apiAddTriggerBtn">
@@ -312,11 +316,18 @@
     <script>
         const WORKER_URL = 'https://ai.enoxy.workers.dev';
         const NETLIFY_URL = 'https://enoxy-ai.netlify.app/.netlify/functions/chat';
+        const SPECIAL_PROMPT_TEXT = 'Напиши полные измененные файлы в формате:\n```filename\ncode\n```';
         const DB_NAME = 'aichats', DB_VERSION = 2, STORE_NAME = 'chats', SP_STORE_NAME = 'system_prompts';
         let db = null, attachedFiles = [], dragCounter = 0, currentChatId = null, isSearchEnabled = false, currentAbortController = null, isGenerating = false;
         let useNetlifyProxy = localStorage.getItem('use_netlify_proxy') === 'true';
+        let specialPromptEnabled = localStorage.getItem('special_prompt') !== 'false';
 
-        const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.getElementById('projectsHost'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn'), netlifyProxyToggle = document.getElementById('netlifyProxyToggle');
+        const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.getElementById('projectsHost'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn'), netlifyProxyToggle = document.getElementById('netlifyProxyToggle'), specialPromptToggle = document.getElementById('specialPromptToggle'), specialPromptLabel = document.getElementById('specialPromptLabel');
+
+        function updateAgentOptions() {
+            const entry = AVAILABLE_MODELS.find(m => m.id === selectedModel);
+            specialPromptLabel.hidden = !entry?.agent;
+        }
 
         function initDB() {
             return new Promise((resolve, reject) => {
@@ -496,6 +507,7 @@
             const timerInterval = setInterval(() => { seconds++; if (timerEl) timerEl.textContent = formatTime(seconds); }, 1000);
 
             let accumulatedAnswer = "", accumulatedThought = "", accumulatedReasoningDetails = [];
+            let isAgent = false, agentEnvIdNew = '';
             try {
                 const activeApiObj = getActiveApiObject();
                 if (!activeApiObj?.key) {
@@ -509,6 +521,22 @@
 
                 const modelEntry = AVAILABLE_MODELS.find(m => m.id === modelVal);
                 const apiModelId = modelEntry?.modelId || modelVal;
+                isAgent = !!modelEntry?.agent;
+                agentEnvIdNew = chat?.agentEnvId || '';
+
+                // Special Prompt: prepend the instruction to the outgoing task only,
+                // so the stored and displayed user message stays exactly as typed.
+                if (isAgent && specialPromptEnabled) {
+                    for (let i = apiContents.length - 1; i >= 0; i--) {
+                        if (apiContents[i].role !== 'user') continue;
+                        const parts = Array.isArray(apiContents[i].parts) ? apiContents[i].parts.slice() : [];
+                        const textIdx = parts.findIndex(p => p && typeof p.text === 'string');
+                        if (textIdx !== -1) parts[textIdx] = { ...parts[textIdx], text: SPECIAL_PROMPT_TEXT + '\n\n' + parts[textIdx].text };
+                        else parts.unshift({ text: SPECIAL_PROMPT_TEXT });
+                        apiContents[i] = { ...apiContents[i], parts };
+                        break;
+                    }
+                }
 
                 const activeType = activeApiObj.type || 'gemini';
                 const endpoint = (useNetlifyProxy && (activeType === 'grok' || activeType === 'openrouter')) ? NETLIFY_URL : WORKER_URL;
@@ -523,7 +551,7 @@
                 const response = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-                    body: JSON.stringify({ contents: apiContents, model: apiModelId, webSearch: searchOn, key: activeApiObj.key, apiType: activeType, accountId: activeApiObj.accountId || '' }),
+                    body: JSON.stringify({ contents: apiContents, model: apiModelId, webSearch: searchOn, key: activeApiObj.key, apiType: activeType, accountId: activeApiObj.accountId || '', agentEnvId: chat?.agentEnvId || '' }),
                     signal: currentAbortController.signal
                 });
 
@@ -547,6 +575,60 @@
                 textNode.innerHTML = `<details class="thinking-details" style="display:none;" open><summary class="thinking-summary">Thinking</summary><div class="thinking-content"></div></details><div class="answer-content"></div>`;
                 const thinkingDetails = textNode.querySelector('.thinking-details'), thinkingWrapper = textNode.querySelector('.thinking-content'), answerWrapper = textNode.querySelector('.answer-content');
 
+                const renderAnswer = () => { answerWrapper.innerHTML = marked.parse(accumulatedAnswer.replace(/\n{3,}/g, '\n\n')); };
+                const renderThought = () => {
+                    thinkingDetails.style.display = 'block';
+                    thinkingWrapper.innerHTML = marked.parse(accumulatedThought.replace(/\n{3,}/g, '\n\n'));
+                };
+
+                // Interactions API (managed agents) streams step-based events instead of
+                // candidates/choices. Unknown event and delta types are skipped by design.
+                const processAgentEvent = (parsed) => {
+                    const type = parsed.event_type;
+
+                    if (type === 'interaction.created' || type === 'interaction.completed') {
+                        const it = parsed.interaction || {};
+                        if (it.environment_id) agentEnvIdNew = it.environment_id;
+                        if (type === 'interaction.completed' && it.status && it.status !== 'completed') {
+                            const wasAtBottom = isUserAtBottom();
+                            accumulatedAnswer += `\n\n[${it.status}]`;
+                            renderAnswer();
+                            if (wasAtBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
+                        return;
+                    }
+
+                    if (type === 'error') {
+                        const msg = parsed.error?.message || 'Agent error';
+                        accumulatedAnswer = `Error [antigravity]: ${msg}`;
+                        answerWrapper.textContent = accumulatedAnswer;
+                        return;
+                    }
+
+                    if (type === 'step.start') {
+                        const stepType = parsed.step?.type;
+                        if (stepType && stepType !== 'model_output' && stepType !== 'thought') {
+                            const wasAtBottom = isUserAtBottom();
+                            accumulatedThought += `\n\n*→ ${stepType}*\n`;
+                            renderThought();
+                            if (wasAtBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
+                        return;
+                    }
+
+                    if (type === 'step.delta') {
+                        const d = parsed.delta || {};
+                        let chunk = "", isThought = false;
+                        if (d.type === 'text') chunk = d.text || '';
+                        else if (d.type === 'thought_summary' && d.content?.type === 'text') { chunk = d.content.text || ''; isThought = true; }
+                        if (!chunk) return;
+                        const wasAtBottom = isUserAtBottom();
+                        if (isThought) { accumulatedThought += chunk; renderThought(); }
+                        else { accumulatedAnswer += chunk; renderAnswer(); }
+                        if (wasAtBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
+                    }
+                };
+
                 let sseBuffer = "";
                 const processLine = (line) => {
                     const trimmed = line.trim();
@@ -555,6 +637,7 @@
                     if (!jsonStr || jsonStr === '[DONE]') return;
                     try {
                         const parsed = JSON.parse(jsonStr);
+                        if (isAgent) { processAgentEvent(parsed); return; }
                         let textChunk = "", isThought = false;
                         const choice = parsed.choices?.[0];
                         if (choice?.delta) {
@@ -614,6 +697,13 @@
                         const idx = updatedChat.messages.findIndex(m => m.id === aiMsgId);
                         if (idx !== -1) updatedChat.messages[idx] = aiMsgObj; else updatedChat.messages.push(aiMsgObj);
                         await saveChat(updatedChat);
+                    }
+                }
+                if (isAgent && agentEnvIdNew) {
+                    const envChat = await getChat(chatId);
+                    if (envChat && envChat.agentEnvId !== agentEnvIdNew) {
+                        envChat.agentEnvId = agentEnvIdNew;
+                        await saveChat(envChat);
                     }
                 }
                 if (isUserAtBottom()) chatContainer.scrollTop = chatContainer.scrollHeight;
@@ -791,9 +881,6 @@
             updateHeaderButtonHighlights();
         }
 
-        // Kept under the old name: models.js calls this to reveal the API manager.
-        // The API manager is always visible in the left sidebar now, so this only
-        // opens the drawer on small screens.
         function setRightPanelClosedState(isClosed) {
             if (window.innerWidth <= 768) {
                 sidebar.classList.add('open');
@@ -823,6 +910,12 @@
             localStorage.setItem('use_netlify_proxy', useNetlifyProxy ? 'true' : 'false');
         };
 
+        specialPromptToggle.checked = specialPromptEnabled;
+        specialPromptToggle.onchange = () => {
+            specialPromptEnabled = specialPromptToggle.checked;
+            localStorage.setItem('special_prompt', specialPromptEnabled ? 'true' : 'false');
+        };
+
         const handleScrollBtn = (direction) => {
             const messages = Array.from(chatContainer.querySelectorAll('.message'));
             if (!messages.length) return;
@@ -838,6 +931,7 @@
 
         async function initializeApp() {
             initModelsAndApi();
+            updateAgentOptions();
             await initProjects();
             setProjectsPanelClosed(localStorage.getItem('projects_panel_closed') === 'true');
             try {
