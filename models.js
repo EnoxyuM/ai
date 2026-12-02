@@ -1,4 +1,5 @@
 const AVAILABLE_MODELS = [
+    { id: 'antigravity-preview-09-2026', name: 'Antigravity (Agent)', api: 'gemini', search: false, vision: false, agent: true },
     { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', api: 'gemini', search: false, vision: true },
     { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', api: 'gemini', search: false, vision: true },
     { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', api: 'gemini', search: false, vision: true },
@@ -253,6 +254,7 @@ function selectModel(modelValue) {
         opt.classList.toggle('active', opt.getAttribute('data-value') === modelValue);
     });
     syncApiSelectionWithModel();
+    if (typeof updateAgentOptions === 'function') updateAgentOptions();
 }
 
 function loadApisFromStorage() {
