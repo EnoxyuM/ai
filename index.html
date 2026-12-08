@@ -353,10 +353,13 @@ const AUTO_LIMIT = 8000;
 const HL_CACHE_MAX = 60;
 const HL_CACHE_VALUE_MAX = 200000;
 /* Antigravity runs in background mode: create returns an id instantly and the
-run lives on the server. The live view is a separate GET ?stream=true pipe; if it
-drops, polling still pulls the final answer. Only the Stop button cancels a run. */
+run lives on the server. The live view is a GET ?stream=true pipe that we keep
+re-attaching to (agents replay from interaction.created); if it cannot attach at
+all, polling still pulls the final answer. Only the Stop button cancels a run. */
 const POLL_INTERVAL = 5000;
 const POLL_MAX_MS = 2 * 60 * 60 * 1000;
+const STREAM_RECONNECT_DELAY = 3000;
+const STREAM_EMPTY_LIMIT = 5;
 const SETTLED_OK = new Set(['completed', 'incomplete', 'budget_exceeded', 'requires_continuation']);
 const hlCache = new Map();
 const resumingRuns = new Set();
@@ -619,8 +622,8 @@ if (Date.now() - started > POLL_MAX_MS) return { status: 'timeout', settled: tru
 await abortableSleep(POLL_INTERVAL, signal);
 }
 }
-/* Reads the agent SSE pipe (GET ?stream=true) and hands each parsed event to
-onEvent. Unknown event / delta types are skipped by design. */
+/* Reads one agent SSE pipe (GET ?stream=true) and hands each parsed event to
+onEvent. SSE comments (keepalive) and unknown event types are skipped. */
 async function readAgentSSE(response, onEvent) {
 const reader = response.body.getReader();
 const decoder = new TextDecoder();
@@ -642,6 +645,40 @@ for (const line of lines) handleLine(line);
 }
 buffer += decoder.decode();
 if (buffer.trim()) handleLine(buffer);
+}
+/* Keeps re-attaching to the live stream until the run completes/fails. Agents
+replay from interaction.created on every attach, so onEvent must treat that event
+as "reset and rebuild". If the pipe cannot attach at all (or keeps yielding no
+events), gives up so the caller can fall back to polling. */
+async function watchAgentRun(id, key, signal, onEvent) {
+let emptyStreak = 0;
+while (true) {
+if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+let attached = false, gotAny = false, completed = false, failed = false;
+try {
+const res = await fetch(WORKER_URL, {
+method: 'POST',
+headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+body: JSON.stringify({ action: 'interactionStream', key, previousInteractionId: id }),
+signal
+});
+if (res.ok && res.body) {
+attached = true;
+await readAgentSSE(res, (ev) => {
+gotAny = true;
+if (ev.event_type === 'interaction.completed') completed = true;
+if (ev.event_type === 'error') failed = true;
+onEvent(ev);
+});
+}
+} catch (err) {
+if (err.name === 'AbortError' || (signal && signal.aborted)) throw err;
+}
+if (completed || failed || (signal && signal.aborted)) return { completed, failed, gaveUp: false };
+if (gotAny) emptyStreak = 0; else emptyStreak++;
+if (!attached || emptyStreak >= STREAM_EMPTY_LIMIT) return { completed: false, failed: false, gaveUp: true };
+await abortableSleep(STREAM_RECONNECT_DELAY, signal);
+}
 }
 /* Writes the authoritative answer of a run into its stored message, unless that
 message already holds a text the server confirmed as final. */
@@ -684,34 +721,31 @@ const chat = await getChat(chatId);
 const msg = chat?.messages.find(m => m.agentInteractionId === interactionId);
 const answer = msg ? chatContainer.querySelector(`[data-id="${msg.id}"]`)?.querySelector('.answer-content') : null;
 if (answer && !answer.textContent.trim()) answer.textContent = 'Reconnecting to the running task…';
-let liveText = '', liveThought = '', envId = '', completed = false;
-try {
-const streamRes = await fetch(WORKER_URL, {
-method: 'POST',
-headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-body: JSON.stringify({ action: 'interactionStream', key: api.key, previousInteractionId: interactionId }),
-signal: ctrl.signal
-});
-if (streamRes.ok && streamRes.body) {
-let dirty = false, timer = 0;
+let liveText = '', liveThought = '', envId = '', dirty = false, timer = 0;
 const paint = () => { timer = 0; if (answer && dirty) { dirty = false; answer.innerHTML = marked.parse(liveText); highlightContainer(answer, false); } };
-await readAgentSSE(streamRes, (parsed) => {
+const schedulePaint = () => { dirty = true; if (!timer) timer = setTimeout(paint, RENDER_INTERVAL); };
+let result = { completed: false };
+try {
+result = await watchAgentRun(interactionId, api.key, ctrl.signal, (parsed) => {
 const type = parsed.event_type;
-if (type === 'interaction.created' || type === 'interaction.completed') {
+if (type === 'interaction.created') {
+liveText = ''; liveThought = '';
 if (parsed.interaction?.environment_id) envId = parsed.interaction.environment_id;
-if (type === 'interaction.completed') { completed = true; state = { ...(state || {}), status: parsed.interaction?.status || 'completed' }; }
+schedulePaint();
+} else if (type === 'interaction.completed') {
+if (parsed.interaction?.environment_id) envId = parsed.interaction.environment_id;
+state = { ...(state || {}), status: parsed.interaction?.status || 'completed' };
 } else if (type === 'step.delta') {
 const d = parsed.delta || {};
-if (d.type === 'text') { liveText += d.text || ''; dirty = true; if (!timer) timer = setTimeout(paint, RENDER_INTERVAL); }
+if (d.type === 'text') { liveText += d.text || ''; schedulePaint(); }
 else if (d.type === 'thought_summary' && d.content?.type === 'text') liveThought += d.content.text || '';
 }
 });
+} catch (e) {}
 if (timer) clearTimeout(timer);
 paint();
-}
-} catch (e) {}
 if (liveText) state = { ...(state || {}), text: liveText, thoughtText: liveThought || (state && state.thoughtText) || '', environmentId: envId || (state && state.environmentId) || '' };
-if (!completed) {
+if (!result.completed) {
 state = await waitInteraction(interactionId, api.key, ctrl.signal, (s) => {
 if (answer && s.text) { answer.innerHTML = marked.parse(s.text); highlightContainer(answer, false); }
 });
@@ -1380,23 +1414,26 @@ if (created.environmentId) { agentEnvIdNew = created.environmentId; window.__las
 agentStatusNew = created.status || 'in_progress';
 currentAgentRun = { interactionId: newId, key: activeApiObj.key };
 await persistAgentHandle(chatId, aiMsgId, agentInteractionIdNew, agentEnvIdNew, agentStatusNew);
-let sawCompleted = false, streamFailed = false;
 const processAgentEvent = (parsed) => {
 const type = parsed.event_type;
-if (type === 'interaction.created' || type === 'interaction.completed') {
+if (type === 'interaction.created') {
+// Agents replay from the start on every (re)attach: rebuild, don't append.
+accumulatedAnswer = ''; accumulatedThought = '';
+answerDirty = true; thoughtDirty = true;
 const it = parsed.interaction || {};
 if (it.environment_id) { agentEnvIdNew = it.environment_id; window.__lastAgentEnvId = it.environment_id; }
-if (type === 'interaction.created') {
 agentStatusNew = it.status || 'in_progress';
-} else {
-sawCompleted = true;
+scheduleRender();
+return;
+}
+if (type === 'interaction.completed') {
+const it = parsed.interaction || {};
+if (it.environment_id) { agentEnvIdNew = it.environment_id; window.__lastAgentEnvId = it.environment_id; }
 agentStatusNew = it.status || 'completed';
 if (it.status && it.status !== 'completed') pushAnswer(`\n[${it.status}]`);
-}
 return;
 }
 if (type === 'error') {
-streamFailed = true;
 const msg = parsed.error?.message || 'Agent error';
 accumulatedAnswer = `Error [antigravity]: ${msg}`;
 answerDirty = true;
@@ -1414,29 +1451,15 @@ if (d.type === 'text') pushAnswer(d.text || '');
 else if (d.type === 'thought_summary' && d.content?.type === 'text') pushThought(d.content.text || '');
 }
 };
-// Live view: attach to the background run's event stream (replays from the
-// start for agents). This pipe is only a window; the run never depends on it.
-let attached = false;
-try {
-const streamRes = await fetch(WORKER_URL, {
-method: 'POST',
-headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-body: JSON.stringify({ action: 'interactionStream', key: activeApiObj.key, previousInteractionId: newId }),
-signal
-});
-if (streamRes.ok && streamRes.body) {
-attached = true;
-await readAgentSSE(streamRes, processAgentEvent);
-}
-} catch (err) {
-if (err.name === 'AbortError' || signal.aborted) throw err;
-}
+// Live view with automatic re-attach; the run never depends on this pipe.
+const result = await watchAgentRun(newId, activeApiObj.key, signal, processAgentEvent);
 streamDone = true;
 flushRender();
-// Pipe died (or never attached): the background run is still alive, so pull the
-// authoritative answer by polling.
-if (!sawCompleted && !streamFailed && !signal.aborted) {
-if (attached) { pushThought('\n*→ stream lost, reconnecting to the run…*\n'); flushRender(); }
+// Could not attach to the stream at all: the background run is still alive, so
+// pull the authoritative answer by polling.
+if (!result.completed && !result.failed && !signal.aborted) {
+pushThought('\n*→ stream unavailable, polling the run…*\n');
+flushRender();
 const state = await waitInteraction(newId, activeApiObj.key, signal, (s) => {
 if (s.environmentId) { agentEnvIdNew = s.environmentId; window.__lastAgentEnvId = s.environmentId; }
 });
