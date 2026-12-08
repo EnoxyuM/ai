@@ -352,7 +352,13 @@ const HL_STREAM_DEFER = 40000;
 const AUTO_LIMIT = 8000;
 const HL_CACHE_MAX = 60;
 const HL_CACHE_VALUE_MAX = 200000;
+/* A stream is only a window onto an agent run: long runs outlive it, so the
+answer is pulled from the interaction itself when the pipe drops. */
+const POLL_INTERVAL = 5000;
+const POLL_MAX_MS = 2 * 60 * 60 * 1000;
+const SETTLED_OK = new Set(['completed', 'incomplete', 'budget_exceeded', 'requires_continuation']);
 const hlCache = new Map();
+const resumingRuns = new Set();
 let autoSubset = null;
 let lastCodeBtnAt = 0;
 window.__lastAgentEnvId = '';
@@ -539,10 +545,121 @@ function agentStateFromMessages(messages) {
 for (let i = (messages || []).length - 1; i >= 0; i--) {
 const m = messages[i];
 if (m && m.role === 'model' && m.agentInteractionId) {
-return { agentInteractionId: m.agentInteractionId, agentEnvId: m.agentEnvId || '' };
+return { agentInteractionId: m.agentInteractionId, agentEnvId: m.agentEnvId || '', agentStatus: m.agentStatus || '' };
 }
 }
-return { agentInteractionId: '', agentEnvId: '' };
+return { agentInteractionId: '', agentEnvId: '', agentStatus: '' };
+}
+function applyAgentState(chat) {
+const state = agentStateFromMessages(chat.messages);
+chat.agentInteractionId = state.agentInteractionId;
+chat.agentEnvId = state.agentEnvId;
+chat.agentStatus = state.agentStatus;
+return state;
+}
+/* The handle is stored the moment the server hands it over, so a cut stream,
+a closed tab or a reload can never orphan a running (or finished) run. */
+async function persistAgentHandle(chatId, msgId, interactionId, envId, status) {
+try {
+const chat = await getChat(chatId);
+if (!chat) return;
+const idx = chat.messages.findIndex(m => m.id === msgId);
+const base = idx !== -1 ? chat.messages[idx] : { id: msgId, role: 'model', parts: [{ text: '' }], displayText: '' };
+const next = { ...base, agentInteractionId: interactionId || base.agentInteractionId || '', agentEnvId: envId || base.agentEnvId || '', agentStatus: status || base.agentStatus || '' };
+if (idx !== -1) chat.messages[idx] = next; else chat.messages.push(next);
+applyAgentState(chat);
+await saveChat(chat);
+} catch (e) {}
+}
+async function fetchInteractionState(id, key, signal) {
+const res = await fetch(WORKER_URL, {
+method: 'POST',
+headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+body: JSON.stringify({ action: 'interactionState', key, previousInteractionId: id }),
+signal
+});
+const data = await res.json().catch(() => null);
+if (!res.ok) {
+const err = data && data.error;
+const message = (typeof err === 'string' ? err : err?.message) || `HTTP ${res.status}`;
+const error = new Error(message);
+error.status = res.status;
+throw error;
+}
+return data || {};
+}
+function abortableSleep(ms, signal) {
+return new Promise((resolve) => {
+const done = () => { clearTimeout(timer); if (signal) signal.removeEventListener('abort', done); resolve(); };
+const timer = setTimeout(done, ms);
+if (signal) signal.addEventListener('abort', done, { once: true });
+});
+}
+/* Polls from the browser on purpose: an hour of waiting inside one worker
+invocation would exhaust its subrequest budget. */
+async function waitInteraction(id, key, signal, onTick) {
+const started = Date.now();
+while (true) {
+if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+let state = null;
+try {
+state = await fetchInteractionState(id, key, signal);
+} catch (err) {
+if (err.name === 'AbortError' || (signal && signal.aborted)) throw err;
+if (err.status === 404 || err.status === 400) return { status: 'missing', settled: true, resumable: false, text: '' };
+}
+if (state) {
+if (onTick) onTick(state);
+if (state.blocked) return state;
+if (state.settled) return state;
+}
+if (Date.now() - started > POLL_MAX_MS) return { status: 'timeout', settled: true, resumable: false, text: '' };
+await abortableSleep(POLL_INTERVAL, signal);
+}
+}
+/* Writes the authoritative answer of a run into its stored message, unless that
+message already holds a text the server confirmed as final. */
+async function fillAgentAnswer(chatId, interactionId, state) {
+try {
+const text = (state && state.text) || '';
+const chat = await getChat(chatId);
+if (!chat) return;
+const msg = chat.messages.find(m => m.agentInteractionId === interactionId);
+if (!msg) return;
+const trusted = SETTLED_OK.has(msg.agentStatus || '');
+const replace = !!text && !trusted;
+if (replace) { msg.displayText = text; msg.parts = [{ text }]; }
+if (state.status) msg.agentStatus = state.status;
+if (state.environmentId) msg.agentEnvId = state.environmentId;
+applyAgentState(chat);
+await saveChat(chat);
+if (replace) {
+const answer = chatContainer.querySelector(`[data-id="${msg.id}"]`)?.querySelector('.answer-content');
+if (answer) { answer.innerHTML = marked.parse(text); highlightContainer(answer, true); }
+}
+} catch (e) {}
+}
+/* Re-attaches to a run whose stream was lost while the tab was away. */
+async function resumeAgentRun(chatId, interactionId) {
+if (!interactionId || resumingRuns.has(interactionId)) return;
+const api = savedApis.find(a => (a.type || 'gemini') === 'gemini');
+if (!api || !api.key) return;
+resumingRuns.add(interactionId);
+const ctrl = new AbortController();
+try {
+let state = await fetchInteractionState(interactionId, api.key, ctrl.signal).catch(() => null);
+if (state && !state.settled && !state.blocked) {
+const chat = await getChat(chatId);
+const msg = chat?.messages.find(m => m.agentInteractionId === interactionId);
+const answer = msg ? chatContainer.querySelector(`[data-id="${msg.id}"]`)?.querySelector('.answer-content') : null;
+if (answer && !answer.textContent.trim()) answer.textContent = 'Reconnecting to the running task…';
+state = await waitInteraction(interactionId, api.key, ctrl.signal);
+}
+if (state) await fillAgentAnswer(chatId, interactionId, state);
+} catch (e) {
+} finally {
+resumingRuns.delete(interactionId);
+}
 }
 function flashNav(btn, cls) {
 btn.classList.remove('busy', 'done', 'fail');
@@ -988,7 +1105,8 @@ const timerEl = aiMessageElement.querySelector('.message-timer');
 if (timerEl) timerEl.textContent = '00:00';
 const timerInterval = setInterval(() => { seconds++; if (timerEl) timerEl.textContent = formatTime(seconds); }, 1000);
 let accumulatedAnswer = "", accumulatedThought = "", accumulatedReasoningDetails = [];
-let isAgent = false, agentEnvIdNew = '', agentInteractionIdNew = '';
+let isAgent = false, agentEnvIdNew = '', agentInteractionIdNew = '', agentStatusNew = '';
+let sawCompleted = false, streamFailed = false;
 let renderTimer = 0, lastRenderAt = 0, answerDirty = false, thoughtDirty = false;
 let answerWrapper = null, thinkingWrapper = null, thinkingDetails = null;
 let onVisible = null, onThinkingToggle = null, onHoldDown = null, onHoldUp = null;
@@ -1037,6 +1155,11 @@ thoughtDirty = true;
 if (thinkingDetails && thinkingDetails.style.display === 'none') thinkingDetails.style.display = 'block';
 scheduleRender();
 };
+const showNotice = (text) => {
+if (answerWrapper) return;
+const node = aiMessageElement.querySelector('.message-text');
+if (node) node.textContent = text;
+};
 try {
 const activeApiObj = getActiveApiObject();
 if (!activeApiObj?.key) {
@@ -1044,6 +1167,9 @@ clearInterval(timerInterval); if (timerEl) timerEl.remove();
 aiMessageElement.querySelector('.message-text').textContent = 'Error: Please add and select a valid API key first.';
 return setGeneratingState(false);
 }
+currentAbortController = new AbortController();
+const signal = currentAbortController.signal;
+setGeneratingState(true);
 const chat = await getChat(chatId);
 const history = (chat?.messages || []).map(m => ({ role: m.role, parts: m.parts, reasoningDetails: m.reasoningDetails }));
 const modelEntry = AVAILABLE_MODELS.find(m => m.id === modelVal);
@@ -1051,6 +1177,7 @@ const apiModelId = modelEntry?.modelId || modelVal;
 isAgent = !!modelEntry?.agent;
 agentEnvIdNew = chat?.agentEnvId || '';
 agentInteractionIdNew = chat?.agentInteractionId || '';
+agentStatusNew = chat?.agentStatus || '';
 const spText = systemPromptEnabled ? systemPromptText.trim() : '';
 let apiContents = history;
 let outgoingSystemPrompt = '';
@@ -1062,6 +1189,18 @@ for (let i = history.length - 1; i >= 0; i--) {
 if (history[i].role !== 'model') { lastUser = history[i]; break; }
 }
 previousInteractionId = chat?.agentInteractionId || '';
+// A run that is still in progress cannot be used as previous_interaction_id:
+// wait it out instead of firing a competing turn into a 400.
+if (previousInteractionId && chat?.agentStatus !== 'completed') {
+let state = await fetchInteractionState(previousInteractionId, activeApiObj.key, signal).catch(() => null);
+if (state && !state.settled && !state.blocked) {
+showNotice('Previous task is still running — waiting for it to finish…');
+state = await waitInteraction(previousInteractionId, activeApiObj.key, signal);
+await fillAgentAnswer(chatId, previousInteractionId, state);
+}
+if (!state || !state.resumable) previousInteractionId = '';
+if (state && state.environmentId) agentEnvIdNew = state.environmentId;
+}
 const parts = Array.isArray(lastUser?.parts) ? lastUser.parts.slice() : [];
 // The instruction is prepended only on the first interaction of a chat.
 if (spText && !previousInteractionId) {
@@ -1076,13 +1215,12 @@ outgoingSystemPrompt = spText;
 const activeType = activeApiObj.type || 'gemini';
 const endpoint = (useNetlifyProxy && (activeType === 'grok' || activeType === 'openrouter')) ? NETLIFY_URL : WORKER_URL;
 const searchOn = useWebSearch && !!modelEntry?.search;
-currentAbortController = new AbortController();
-setGeneratingState(true);
-let agentEnvIdSent = chat?.agentEnvId || '';
+let agentEnvIdSent = agentEnvIdNew || chat?.agentEnvId || '';
 let response = null, errRaw = '';
-// A dead sandbox is replaced with a fresh one while the server-side
-// conversation (previous_interaction_id) is kept intact.
-for (let attempt = 0; attempt < 2; attempt++) {
+let envResetDone = false, busyWaitDone = false;
+// A dead sandbox is replaced with a fresh one, and a still-running previous
+// interaction is waited out; the server-side conversation is kept intact.
+while (true) {
 // text/plain keeps this a CORS "simple request", so the browser sends no
 // preflight OPTIONS (Netlify answers OPTIONS itself, without our headers).
 // The body is still JSON and both proxies parse it with .json().
@@ -1100,17 +1238,27 @@ agentEnvId: agentEnvIdSent,
 previousInteractionId,
 systemPrompt: outgoingSystemPrompt
 }),
-signal: currentAbortController.signal
+signal
 });
 if (response.ok) { errRaw = ''; break; }
 errRaw = await response.text().catch(() => '');
 let parsedErr = null;
 try { parsedErr = JSON.parse(errRaw); } catch (e) {}
-if (isAgent && attempt === 0 && parsedErr && parsedErr.envReset) {
+if (isAgent && parsedErr && parsedErr.envReset && !envResetDone) {
+envResetDone = true;
 agentEnvIdSent = '';
 agentEnvIdNew = '';
 const stale = await getChat(chatId);
 if (stale) { stale.agentEnvId = ''; await saveChat(stale); }
+continue;
+}
+if (isAgent && parsedErr && parsedErr.interactionBusy && !busyWaitDone && previousInteractionId) {
+busyWaitDone = true;
+showNotice('Previous task is still running — waiting for it to finish…');
+const state = await waitInteraction(previousInteractionId, activeApiObj.key, signal);
+await fillAgentAnswer(chatId, previousInteractionId, state);
+if (!state.resumable) previousInteractionId = '';
+if (state.environmentId) agentEnvIdNew = state.environmentId;
 continue;
 }
 break;
@@ -1158,12 +1306,18 @@ if (it.environment_id) {
 agentEnvIdNew = it.environment_id;
 window.__lastAgentEnvId = it.environment_id;
 }
-if (type === 'interaction.completed' && it.status && it.status !== 'completed') {
-pushAnswer(`\n[${it.status}]`);
+if (type === 'interaction.created') {
+agentStatusNew = it.status || 'in_progress';
+persistAgentHandle(chatId, aiMsgId, agentInteractionIdNew, agentEnvIdNew, agentStatusNew);
+} else {
+sawCompleted = true;
+agentStatusNew = it.status || 'completed';
+if (it.status && it.status !== 'completed') pushAnswer(`\n[${it.status}]`);
 }
 return;
 }
 if (type === 'error') {
+streamFailed = true;
 const msg = parsed.error?.message || 'Agent error';
 accumulatedAnswer = `Error [antigravity]: ${msg}`;
 answerDirty = true;
@@ -1218,6 +1372,8 @@ sseBuffer += text;
 const lines = sseBuffer.split("\n"); sseBuffer = lines.pop();
 for (const line of lines) processLine(line);
 };
+let streamError = null;
+try {
 const reader = response.body.getReader(), decoder = new TextDecoder();
 while (true) {
 const { value, done } = await reader.read();
@@ -1226,8 +1382,29 @@ consumeSSE(decoder.decode(value, { stream: true }));
 }
 consumeSSE(decoder.decode());
 if (sseBuffer.trim()) processLine(sseBuffer);
+} catch (err) {
+streamError = err;
+}
 streamDone = true;
 flushRender();
+const aborted = signal.aborted || (streamError && streamError.name === 'AbortError');
+// The pipe died, the run did not: pull the finished answer from the interaction.
+if (isAgent && agentInteractionIdNew && !sawCompleted && !streamFailed && !aborted) {
+pushThought('\n*→ stream lost, reconnecting to the run…*\n');
+flushRender();
+const state = await waitInteraction(agentInteractionIdNew, activeApiObj.key, signal, (s) => {
+if (s.environmentId) { agentEnvIdNew = s.environmentId; window.__lastAgentEnvId = s.environmentId; }
+}).catch(() => null);
+if (state) {
+if (state.status) agentStatusNew = state.status;
+if (state.environmentId) { agentEnvIdNew = state.environmentId; window.__lastAgentEnvId = state.environmentId; }
+if (state.text) { accumulatedAnswer = state.text; answerDirty = true; }
+if (state.status && state.status !== 'completed') pushThought(`\n*[${state.status}]*\n`);
+}
+streamDone = true;
+flushRender();
+}
+if (streamError && !accumulatedAnswer) throw streamError;
 if (thinkingDetails && accumulatedThought) thinkingDetails.removeAttribute('open');
 if (!accumulatedAnswer) {
 accumulatedAnswer = 'Received empty response.';
@@ -1236,8 +1413,19 @@ answerDirty = false;
 }
 } catch (error) {
 const target = answerWrapper || aiMessageElement.querySelector('.message-text');
-accumulatedAnswer = error.name === 'AbortError' ? 'Generation stopped.' : `Network error: ${error.message}`;
-if (target) target.textContent = accumulatedAnswer;
+if (error.name === 'AbortError') {
+// A stopped stream leaves the run alive server-side; keep whatever arrived.
+accumulatedAnswer = accumulatedAnswer ? accumulatedAnswer + '\n\n[stopped]' : 'Generation stopped.';
+if (isAgent && !agentStatusNew) agentStatusNew = 'in_progress';
+} else {
+accumulatedAnswer = `Network error: ${error.message}`;
+}
+if (answerWrapper) {
+answerWrapper.innerHTML = marked.parse(accumulatedAnswer);
+highlightContainer(answerWrapper, true);
+} else if (target) {
+target.textContent = accumulatedAnswer;
+}
 answerDirty = false;
 } finally {
 clearInterval(timerInterval);
@@ -1253,21 +1441,18 @@ window.removeEventListener('pointerup', onHoldUp);
 window.removeEventListener('pointercancel', onHoldUp);
 }
 setGeneratingState(false);
-if (accumulatedAnswer || accumulatedThought) {
+if (accumulatedAnswer || accumulatedThought || agentInteractionIdNew) {
 const aiMsgObj = { id: aiMsgId, role: 'model', parts: [{ text: accumulatedAnswer }], displayText: accumulatedAnswer, thoughtText: accumulatedThought, reasoningDetails: accumulatedReasoningDetails.length ? accumulatedReasoningDetails : undefined };
 if (isAgent) {
 aiMsgObj.agentInteractionId = agentInteractionIdNew || '';
 aiMsgObj.agentEnvId = agentEnvIdNew || '';
+aiMsgObj.agentStatus = agentStatusNew || '';
 }
 const updatedChat = await getChat(chatId);
 if (updatedChat) {
 const idx = updatedChat.messages.findIndex(m => m.id === aiMsgId);
 if (idx !== -1) updatedChat.messages[idx] = aiMsgObj; else updatedChat.messages.push(aiMsgObj);
-if (isAgent) {
-const state = agentStateFromMessages(updatedChat.messages);
-updatedChat.agentInteractionId = state.agentInteractionId;
-updatedChat.agentEnvId = state.agentEnvId;
-}
+if (isAgent) applyAgentState(updatedChat);
 await saveChat(updatedChat);
 }
 }
@@ -1290,7 +1475,7 @@ const userMsgObj = { id: userMsgId, role: 'user', parts, displayText: userTextTo
 let isFirstMessage = false;
 if (!currentChatId) {
 isFirstMessage = true; currentChatId = Date.now().toString();
-await saveChat({ id: currentChatId, title: getChatTitle(prompt), model, createdAt: Date.now(), messages: [userMsgObj], agentInteractionId: '', agentEnvId: pendingEnvId || '' });
+await saveChat({ id: currentChatId, title: getChatTitle(prompt), model, createdAt: Date.now(), messages: [userMsgObj], agentInteractionId: '', agentEnvId: pendingEnvId || '', agentStatus: '' });
 localStorage.setItem('active_chat_id', currentChatId);
 } else {
 const chat = await getChat(currentChatId);
@@ -1375,6 +1560,10 @@ appendMessage(isUser ? 'User' : 'Model', isUser ? msg.displayText : marked.parse
 document.querySelectorAll('.history-item').forEach(i => i.classList.toggle('active', i.dataset.id === chatId));
 window.__lastAgentEnvId = chat.agentEnvId || '';
 chatContainer.scrollTop = chatContainer.scrollHeight; closeMobilePanels(); adjustInputHeight();
+const last = chat.messages[chat.messages.length - 1];
+if (last && last.role === 'model' && last.agentInteractionId && last.agentStatus !== 'completed') {
+resumeAgentRun(chat.id, last.agentInteractionId);
+}
 }
 async function deleteChat(chatId) {
 await deleteChatFromDB(chatId);
@@ -1386,9 +1575,7 @@ if (!currentChatId) return;
 const chat = await getChat(currentChatId);
 if (chat) {
 chat.messages = chat.messages.filter(msg => msg.id !== msgId);
-const state = agentStateFromMessages(chat.messages);
-chat.agentInteractionId = state.agentInteractionId;
-chat.agentEnvId = state.agentEnvId;
+applyAgentState(chat);
 await saveChat(chat);
 chatContainer.querySelector(`[data-id="${msgId}"]`)?.remove();
 }
@@ -1408,9 +1595,7 @@ if (userIdx === -1) return;
 keepCount = userIdx + 1;
 }
 chat.messages = chat.messages.slice(0, keepCount);
-const state = agentStateFromMessages(chat.messages);
-chat.agentInteractionId = state.agentInteractionId;
-chat.agentEnvId = state.agentEnvId;
+applyAgentState(chat);
 await saveChat(chat);
 chatContainer.innerHTML = '';
 chat.messages.forEach(msg => appendMessage(msg.role === 'user' ? 'User' : 'Model', msg.role === 'user' ? msg.displayText : marked.parse(msg.displayText || ''), msg.role === 'user' ? 'user' : 'ai', msg.id, msg.parts, msg.thoughtText || ""));
@@ -1428,7 +1613,7 @@ const newChatId = Date.now().toString();
 const baseTitle = chat.title.replace(/\s\([^)]+\)$/, '');
 const kept = chat.messages.slice(0, clickIdx + 1);
 const state = agentStateFromMessages(kept);
-await saveChat({ id: newChatId, title: baseTitle + ' (Branch)', model: selectedModel, createdAt: Date.now(), messages: kept, agentInteractionId: state.agentInteractionId, agentEnvId: state.agentEnvId });
+await saveChat({ id: newChatId, title: baseTitle + ' (Branch)', model: selectedModel, createdAt: Date.now(), messages: kept, agentInteractionId: state.agentInteractionId, agentEnvId: state.agentEnvId, agentStatus: state.agentStatus });
 await loadHistory(); await restoreChat(newChatId);
 }
 function updateHeaderButtonHighlights() {
