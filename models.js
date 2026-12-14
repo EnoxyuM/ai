@@ -14,16 +14,10 @@ const AVAILABLE_MODELS = [
 { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', api: 'grok', search: false, vision: true },
 { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', api: 'grok', search: true, vision: false },
 { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', api: 'grok', search: true, vision: false },
-{ id: 'baidu/ernie-5.5-flash-preview:free', name: 'ERNIE 5.5 Flash Preview (OpenRouter)', api: 'openrouter', search: true, vision: false },
-{ id: 'liquid/lfm-3-1.7b:free', name: 'LFM 3 1.7B (OpenRouter)', api: 'openrouter', search: true, vision: false },
-{ id: 'particle-ai/particle-1:free', name: 'Particle 1 (OpenRouter)', api: 'openrouter', search: true, vision: true },
-{ id: 'recursive/flint-v1.0:free', name: 'Flint v1.0 (OpenRouter)', api: 'openrouter', search: true, vision: false },
 { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL (OpenRouter)', api: 'openrouter', search: true, vision: true },
 { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Nemotron 3.5 Lightning (OpenRouter)', api: 'openrouter', search: true, vision: false },
 { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron 3 Ultra 550B (OpenRouter)', api: 'openrouter', search: true, vision: false },
 { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni 30B (OpenRouter)', api: 'openrouter', search: true, vision: true },
-{ id: 'google/gemma-4-26b-a4b-it:free', name: 'Gemma 4 26B A4B (OpenRouter)', api: 'openrouter', search: false, vision: true },
-{ id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B (OpenRouter)', api: 'openrouter', search: false, vision: true },
 { id: '@cf/openai/gpt-oss-120b', name: 'GPT-OSS 120B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
 { id: '@cf/meta/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout 17B (Cloudflare)', api: 'cloudflare', search: false, vision: true },
 { id: '@cf/mistralai/mistral-small-3.1-24b-instruct', name: 'Mistral Small 3.1 24B (Cloudflare)', api: 'cloudflare', search: false, vision: true },
@@ -36,15 +30,41 @@ const AVAILABLE_MODELS = [
 { id: '@cf/ibm-granite/granite-4.0-h-micro', name: 'Granite 4.0 H Micro (Cloudflare)', api: 'cloudflare', search: false, vision: false },
 { id: '@cf/aisingapore/gemma-sea-lion-v4-27b-it', name: 'Gemma SEA-LION v4 27B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
 { id: '@cf/openai/gpt-oss-20b', name: 'GPT-OSS 20B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
-{ id: '@cf/qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Cloudflare)', api: 'cloudflare', search: false, vision: true }
+{ id: '@cf/qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Cloudflare)', api: 'cloudflare', search: false, vision: true },
+{ id: 'glm-4.7-flash', name: 'GLM 4.7 Flash (Z.ai)', api: 'zai', search: false, vision: false },
+{ id: 'glm-4.5-flash', name: 'GLM 4.5 Flash (Z.ai)', api: 'zai', search: false, vision: false },
+{ id: 'glm-4.6v-flash', name: 'GLM 4.6V Flash (Z.ai)', api: 'zai', search: false, vision: true },
+{ id: 'gpt-oss-120b', name: 'GPT-OSS 120B (OVH)', api: 'ovh', search: false, vision: false },
+{ id: 'gpt-oss-20b', name: 'GPT-OSS 20B (OVH)', api: 'ovh', search: false, vision: false },
+{ id: 'DeepSeek-V4.1-Flash-1017', name: 'DeepSeek V4.1 Flash 1M (OVH)', api: 'ovh', search: false, vision: true },
+{ id: 'Qwen3.8-27B', name: 'Qwen 3.8 27B (OVH)', api: 'ovh', search: false, vision: true },
+{ id: 'qwen3.6-35b-a3b', name: 'Qwen 3.6 35B A3B (OVH)', api: 'ovh', search: false, vision: false },
+{ id: 'gemma-4-26b-a4b', name: 'Gemma 4 26B A4B (OVH)', api: 'ovh', search: false, vision: true },
+{ id: 'Mistral-Small-3.2-24B-Instruct-2506', name: 'Mistral Small 3.2 24B (OVH)', api: 'ovh', search: false, vision: true },
+{ id: 'Meta-Llama-3_3-70B-Instruct', name: 'Llama 3.3 70B (OVH)', api: 'ovh', search: false, vision: false },
+{ id: 'qwen3-vl-30b-a3b', name: 'Qwen3 VL 30B A3B (OVH)', api: 'ovh', search: false, vision: true },
+{ id: 'Olala-v1.0-mini-7A1B', name: 'Olala v1.0 mini 7A1B (OVH)', api: 'ovh', search: false, vision: false },
+{ id: 'command-a-plus-05-2026', name: 'Command A+ (Cohere)', api: 'cohere', search: false, vision: true },
+{ id: 'command-a-reasoning-08-2025', name: 'Command A Reasoning (Cohere)', api: 'cohere', search: false, vision: false },
+{ id: 'command-a-vision-07-2025', name: 'Command A Vision (Cohere)', api: 'cohere', search: false, vision: true },
+{ id: 'command-a-03-2025', name: 'Command A (Cohere)', api: 'cohere', search: false, vision: false },
+{ id: 'north-mini-code-1.0', name: 'North Mini Code (Cohere)', api: 'cohere', search: false, vision: false },
+{ id: 'command-r7b-12-2024', name: 'Command R7B (Cohere)', api: 'cohere', search: false, vision: false }
 ];
 const API_TYPES = {
 gemini:      { label: 'Gemini',       placeholder: 'Paste Gemini API key',                     sharePrefix: 'gem' },
 grok:        { label: 'Grok / Groq',  placeholder: 'Grok (xai-...) or Groq (gsk_...) API key', sharePrefix: 'grk' },
 openrouter:  { label: 'OpenRouter',   placeholder: 'Paste OpenRouter API key (sk-or-...)',     sharePrefix: 'opr' },
-cloudflare:  { label: 'Cloudflare',   placeholder: 'Paste Cloudflare API token',               sharePrefix: 'cfw', needsAccountId: true }
+cloudflare:  { label: 'Cloudflare',   placeholder: 'Paste Cloudflare API token',               sharePrefix: 'cfw', needsAccountId: true },
+zai:         { label: 'Z.ai (GLM)',   placeholder: 'Paste Z.ai API key',                       sharePrefix: 'zai' },
+cohere:      { label: 'Cohere',       placeholder: 'Paste Cohere API key (trial works)',       sharePrefix: 'coh' },
+tavily:      { label: 'Tavily (Search)', placeholder: 'Paste Tavily API key (tvly-...)',       sharePrefix: 'tvl' },
+you:         { label: 'You.com (Search)', placeholder: 'Paste You.com API key (ydc-...)',      sharePrefix: 'you' },
+firecrawl:   { label: 'Firecrawl (Search)', placeholder: 'Paste Firecrawl API key (fc-...)',   sharePrefix: 'fcr' },
+// Anonymous only: no key is ever stored or sent, 2 requests/min per IP per model.
+ovh:         { label: 'OVHcloud',     keyless: true }
 };
-const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'cloudflare'];
+const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'cloudflare', 'zai', 'cohere', 'tavily', 'you', 'firecrawl'];
 const MODEL_ORDER_KEY = 'model_order';
 const DRAG_THRESHOLD = 5;
 const TOUCH_HOLD_MS = 260;
@@ -202,8 +222,12 @@ container.addEventListener('pointercancel', endModelDrag);
 }
 function getRequiredApiTypeForModel(modelId) {
 const entry = AVAILABLE_MODELS.find(m => m.id === modelId);
-if (entry && entry.api) return entry.api;
-return (modelId.startsWith('qwen') || modelId.startsWith('grok')) ? 'grok' : 'gemini';
+return entry ? entry.api : 'gemini';
+}
+/* A keyless provider is usable with no stored key at all. */
+function hasUsableApi(api) {
+if (!api) return false;
+return !!api.key || !!API_TYPES[api.type || 'gemini']?.keyless;
 }
 function syncApiSelectionWithModel() {
 const requiredType = getRequiredApiTypeForModel(selectedModel);
@@ -239,7 +263,10 @@ if (typeof updateAgentOptions === 'function') updateAgentOptions();
 }
 function loadApisFromStorage() {
 try {
-savedApis = (JSON.parse(localStorage.getItem('saved_apis')) || []).filter(a => API_TYPES[a.type || 'gemini']);
+savedApis = (JSON.parse(localStorage.getItem('saved_apis')) || []).filter(a => {
+const cfg = API_TYPES[a.type || 'gemini'];
+return cfg && !cfg.keyless;
+});
 selectedApiId = localStorage.getItem('selected_api_id') || null;
 if (selectedApiId && !savedApis.some(a => a.id === selectedApiId)) selectedApiId = null;
 } catch(e) {
@@ -272,7 +299,7 @@ window.history.replaceState({}, document.title, window.location.pathname);
 }
 function addOrUpdateApi(name, key, type = 'gemini', accountId = '') {
 const trimmedKey = key.trim();
-const exists = savedApis.find(item => item.key === trimmedKey);
+const exists = savedApis.find(item => item.key === trimmedKey && (item.type || 'gemini') === type);
 if (!exists) {
 const newId = Date.now().toString();
 const entry = { id: newId, type, name: name.trim(), key: trimmedKey };
@@ -325,6 +352,9 @@ apiList.innerHTML = html;
 }
 function getActiveApiObject() {
 const requiredType = getRequiredApiTypeForModel(selectedModel);
+const cfg = API_TYPES[requiredType];
+// A keyless provider never has a stored entry: it is always anonymous.
+if (cfg?.keyless) return { id: `keyless-${requiredType}`, type: requiredType, name: `${cfg.label} (anonymous)`, key: '' };
 const selected = selectedApiId ? savedApis.find(a => a.id === selectedApiId) : null;
 if (selected && (selected.type || 'gemini') === requiredType) return selected;
 return savedApis.find(a => (a.type || 'gemini') === requiredType) || selected || savedApis[0] || null;
@@ -375,7 +405,6 @@ selectedApiId = newId;
 }
 saveApisToStorage();
 renderApiManager();
-if (savedApis.length === 1 && typeof setRightPanelClosedState === 'function') setRightPanelClosedState(false);
 return;
 }
 const item = e.target.closest('.api-item');
@@ -403,7 +432,6 @@ savedApis = savedApis.filter(a => a.id !== id);
 if (selectedApiId === id) selectedApiId = savedApis[0]?.id || null;
 saveApisToStorage();
 renderApiManager();
-if (!savedApis.length && typeof setRightPanelClosedState === 'function') setRightPanelClosedState(false);
 } else {
 selectedApiId = id;
 saveApisToStorage();
@@ -421,7 +449,12 @@ const ADD_API_BUTTONS = {
 addGeminiBtn: 'gemini',
 addGrokBtn: 'grok',
 addOpenRouterBtn: 'openrouter',
-addCloudflareBtn: 'cloudflare'
+addCloudflareBtn: 'cloudflare',
+addZaiBtn: 'zai',
+addCohereBtn: 'cohere',
+addTavilyBtn: 'tavily',
+addYouBtn: 'you',
+addFirecrawlBtn: 'firecrawl'
 };
 Object.entries(ADD_API_BUTTONS).forEach(([id, type]) => {
 const btn = document.getElementById(id);

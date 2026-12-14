@@ -130,14 +130,14 @@ display: flex; background: rgba(30, 31, 32, 0.85); border: 1px solid #3c4043; wi
 so revealing it on hover never resizes the message. */
 .message-actions { position: sticky; align-self: flex-end; top: 44px; height: var(--actions-h); margin-bottom: calc(-1 * var(--actions-h)); display: none; gap: 4px; z-index: 15; }
 .message:hover .message-actions { display: flex; }
-.message-text { line-height: 1.55; }
+.message-text { line-height: 1.55; overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
 .message-text:empty { display: none; }
 .message.user .message-text { white-space: pre-wrap; }
 .message-text p, .message-text ul, .message-text ol, .message-text blockquote, .message-text pre { margin-bottom: 6px; }
 .message-text p:last-child, .message-text ul:last-child, .message-text ol:last-child, .message-text blockquote:last-child, .message-text pre:last-child { margin-bottom: 0; }
 .message-text strong { color: #fff; }
 .message-text ul, .message-text ol { margin-left: 20px; }
-.message-text code { font-family: monospace; background: #2d3139; padding: 2px 6px; border-radius: 4px; font-size: 14px; color: #f07178; }
+.message-text code { font-family: monospace; background: #2d3139; padding: 2px 6px; border-radius: 4px; font-size: 14px; color: #f07178; overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; }
 /* Code Block Wrapper */
 .code-block-wrapper { position: relative !important; width: 100% !important; background: #0d0e11; border-radius: 8px; border: 1px solid #1a1c23; margin-bottom: 6px !important; }
 .code-actions-container { position: sticky !important; float: right; top: 8px !important; right: 8px !important; margin: 8px 8px -30px 0; display: flex; gap: 6px; z-index: 10; }
@@ -159,6 +159,8 @@ right; the mirrored spacer keeps the field centred exactly like the chat. */
 .attach-btn:hover, .search-btn:hover { background: #3c4043; }
 .search-btn { color: #80868b; }
 .search-btn.active { color: var(--accent-color); background: rgba(168, 199, 250, 0.15); box-shadow: 0 0 4px rgba(168, 199, 250, 0.3); }
+.search-btn:disabled { color: #4a4d51; cursor: default; }
+.search-btn:disabled:hover { background: none; }
 .send-btn { background: var(--text-color); color: var(--bg-color); font-size: 14px; }
 .send-btn:hover { opacity: 0.9; }
 /* Forms & API manager */
@@ -192,13 +194,14 @@ right; the mirrored spacer keeps the field centred exactly like the chat. */
 .lightbox { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9); z-index: 10000; overflow: auto; }
 .lightbox.active { display: block; }
 .lightbox-inner { display: inline-flex; min-width: 100%; min-height: 100%; align-items: center; justify-content: center; padding: 20px; }
-.thinking-details { background: #1e1f20; border: 1px solid #3c4043; border-radius: 6px; padding: 3px 10px; margin-bottom: 5px; font-size: 13px; }
+.thinking-details { background: #1e1f20; border: 1px solid #3c4043; border-radius: 6px; padding: 3px 10px; margin-bottom: 5px; font-size: 13px; max-width: 100%; overflow: hidden; }
 .thinking-summary { font-weight: 500; color: #80868b; cursor: pointer; line-height: 1.35; }
 .thinking-summary:hover { color: var(--accent-color); }
-.thinking-content { margin-top: 7px; color: #c4c7c5; border-top: 1px dashed #3c4043; padding-top: 7px; line-height: 1.55; }
+.thinking-content { margin-top: 7px; color: #c4c7c5; border-top: 1px dashed #3c4043; padding-top: 7px; line-height: 1.55; overflow-wrap: anywhere; word-break: break-word; }
 .scroll-nav-container { position: absolute; right: calc(var(--panel-left) - var(--panel-right) + 20px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 12px; z-index: 150; pointer-events: none; }
 .scroll-nav-btn { pointer-events: auto; display: flex; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #3c4043; background: rgba(30, 31, 32, 0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
 .scroll-nav-btn:hover { color: #fff; background: #2a2b2d; border-color: #80868b; }
+.scroll-nav-btn.active { color: var(--accent-color); border-color: var(--accent-color); }
 .scroll-nav-btn.busy { color: var(--accent-color); border-color: var(--accent-color); animation: navSpin 1s linear infinite; }
 .scroll-nav-btn.done { color: var(--accent-color); border-color: var(--accent-color); }
 .scroll-nav-btn.fail { color: #ff6b6b; border-color: #ff6b6b; }
@@ -206,7 +209,38 @@ right; the mirrored spacer keeps the field centred exactly like the chat. */
 /* Zero-height holder: the stack grows upward from the bottom edge of the field
 without stretching the input row. */
 .bottom-tools { position: relative; width: 36px; flex-shrink: 0; align-self: stretch; }
-.bottom-tools-stack { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; z-index: 150; }
+.bottom-tools-stack { position: absolute; left: 0; bottom: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; z-index: 150; }
+.agent-tools-row { display: flex; align-items: center; gap: 8px; }
+.agent-toggle-btn { font-weight: 700; font-size: 15px; letter-spacing: 0.2px; }
+.agent-toggle-btn.active { color: var(--accent-color); border-color: var(--accent-color); background: rgba(168, 199, 250, 0.16); box-shadow: 0 0 8px rgba(168, 199, 250, 0.28); }
+.agent-settings-overlay { position: fixed; inset: 0; z-index: 10070; background: rgba(0,0,0,0.65); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.agent-settings-panel { width: min(680px, 100%); max-height: 85vh; background: var(--chat-bg); border: 1px solid #3c4043; border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.65); display: flex; flex-direction: column; overflow: hidden; }
+.agent-settings-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #2d2f31; gap: 12px; }
+.agent-settings-title { font-size: 15px; font-weight: 600; color: var(--text-color); }
+.agent-settings-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.agent-mini-btn { background: #282a2d; border: 1px solid #3c4043; color: #c4c7c5; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+.agent-mini-btn:hover { color: #fff; border-color: var(--accent-color); background: #2d2f31; }
+.agent-settings-body { flex: 1; overflow-y: auto; padding: 12px 18px; display: flex; flex-direction: column; gap: 14px; }
+.agent-provider-group { border: 1px solid #2d2f31; border-radius: 8px; padding: 10px 12px; background: #18191b; }
+.agent-provider-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #80868b; }
+.agent-model-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #e3e3e3; transition: background 0.15s; }
+.agent-model-row:hover { background: #26282b; }
+.agent-model-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent-color); cursor: pointer; flex-shrink: 0; }
+.agent-model-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-model-badges { display: flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 11px; color: #80868b; }
+.agent-badge { padding: 1px 6px; border-radius: 4px; background: #282a2d; border: 1px solid #3c4043; }
+.agent-badge.ok { color: #81c995; border-color: rgba(129,201,149,0.35); }
+.agent-badge.nokey { color: #f28b82; border-color: rgba(242,139,130,0.35); }
+.agent-badge.cd { color: #fdd663; border-color: rgba(253,214,99,0.4); }
+.agent-settings-footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; border-top: 1px solid #2d2f31; font-size: 12px; color: #80868b; }
+/* Thinking level picker: same column as the bottom tools, pinned to the top
+of the page; its menu opens to the left and downwards. */
+.thinking-level-holder { position: absolute; top: 8px; right: calc(var(--panel-left) - var(--panel-right) + 20px); z-index: 150; }
+.thinking-level-menu { display: none; position: absolute; right: 110%; top: 0; min-width: 100px; background: #202124; border: 1px solid #3c4043; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); overflow: hidden; z-index: 200; }
+.thinking-level-menu.show { display: block; }
+.thinking-level-item { width: 100%; background: none; border: none; color: var(--text-color); padding: 7px 12px; font-size: 12px; text-align: left; cursor: pointer; }
+.thinking-level-item:hover { background: #2d2f31; }
+.thinking-level-item.active { color: var(--accent-color); }
 /* Mobile Layout */
 .mobile-header { display: none; align-items: center; justify-content: space-between; padding: 0 8px; background: var(--bg-color); border-bottom: 1px solid #2d2f31; height: 56px; gap: 6px; z-index: 120; }
 .mobile-header-btn { flex: 1; max-width: 130px; height: 36px; border-radius: 18px; font-size: 12px; }
@@ -241,6 +275,8 @@ without stretching the input row. */
 .bottom-tools { width: 32px; }
 .bottom-tools-stack { gap: 8px; }
 .bottom-tools-stack .scroll-nav-btn { width: 32px; height: 32px; }
+.thinking-level-holder { right: 10px; }
+.thinking-level-holder .scroll-nav-btn { width: 32px; height: 32px; }
 }
 </style>
 </head>
@@ -255,8 +291,27 @@ without stretching the input row. */
 </div>
 <div class="env-upload-overlay" id="envUploadOverlay" hidden>
 <div class="env-upload-panel">
-<div class="env-drop-zone" id="envDropZone">Drop files or folders here<small>Everything is extracted into /workspace of the sandbox</small></div>
+<div class="env-drop-zone">Drop files or folders here<small>Everything is extracted into /workspace of the sandbox</small></div>
 <div class="env-upload-status" id="envUploadStatus"></div>
+</div>
+</div>
+<div class="agent-settings-overlay" id="agentSettingsOverlay" hidden>
+<div class="agent-settings-panel">
+<div class="agent-settings-header">
+<div class="agent-settings-title">Agent Mode — Allowed Models</div>
+<div class="agent-settings-actions">
+<button class="agent-mini-btn" id="agentResetDefaultBtn" type="button">Reset</button>
+<button class="agent-mini-btn" id="agentSelectAllBtn" type="button">Select All</button>
+<button class="agent-mini-btn" id="agentDeselectAllBtn" type="button">Clear</button>
+<button class="agent-mini-btn" id="agentClearCooldownsBtn" type="button">Reset Cooldowns</button>
+<button class="agent-mini-btn" id="agentSettingsCloseBtn" type="button">✕</button>
+</div>
+</div>
+<div class="agent-settings-body" id="agentSettingsBody"></div>
+<div class="agent-settings-footer">
+<span id="agentSettingsCount">0 models selected</span>
+<span id="agentBridgeStatus">PC Bridge: Stub mode</span>
+</div>
 </div>
 </div>
 <div class="app-container">
@@ -280,9 +335,13 @@ New Chat
 <div class="api-manager-container">
 <div class="right-panel-title">API Keys</div>
 <div class="api-list" id="apiList"></div>
-<label class="proxy-toggle" title="Send Groq / Groq and OpenRouter requests through the Netlify function (US region) instead of the Cloudflare worker">
+<label class="proxy-toggle" title="Send Groq and OpenRouter requests through the Netlify function (US region) instead of the Cloudflare worker">
 <input type="checkbox" id="netlifyProxyToggle">
 <span>Proxy</span>
+</label>
+<label class="proxy-toggle" id="routeToggle" title="Send OVHcloud requests through the Cloudflare worker. Unchecked (default) calls OVHcloud directly from the browser." hidden>
+<input type="checkbox" id="viaWorkerToggle">
+<span>CloudFlare</span>
 </label>
 <label class="proxy-toggle" title="Send the System Prompt text with every request">
 <input type="checkbox" id="systemPromptToggle">
@@ -297,6 +356,11 @@ New Chat
 <button class="api-menu-item" id="addGrokBtn">Grok / Groq</button>
 <button class="api-menu-item" id="addOpenRouterBtn">OpenRouter</button>
 <button class="api-menu-item" id="addCloudflareBtn">Cloudflare</button>
+<button class="api-menu-item" id="addZaiBtn">Z.ai (GLM)</button>
+<button class="api-menu-item" id="addCohereBtn">Cohere</button>
+<button class="api-menu-item" id="addTavilyBtn">Tavily (Search &amp; Extract)</button>
+<button class="api-menu-item" id="addYouBtn">You.com (Search &amp; Extract)</button>
+<button class="api-menu-item" id="addFirecrawlBtn">Firecrawl (Search &amp; Scrape)</button>
 </div>
 </div>
 </div>
@@ -306,6 +370,18 @@ New Chat
 <div class="scroll-nav-container">
 <button class="scroll-nav-btn" id="scrollUpBtn" title="Scroll Up">▲</button>
 <button class="scroll-nav-btn" id="scrollDownBtn" title="Scroll Down">▼</button>
+</div>
+<div class="thinking-level-holder">
+<button class="scroll-nav-btn" id="thinkingLevelBtn" title="Thinking level: Auto">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+</button>
+<div class="thinking-level-menu" id="thinkingLevelMenu">
+<button class="thinking-level-item" data-level="auto">Auto</button>
+<button class="thinking-level-item" data-level="off">Off</button>
+<button class="thinking-level-item" data-level="low">Low</button>
+<button class="thinking-level-item" data-level="medium">Medium</button>
+<button class="thinking-level-item" data-level="high">High</button>
+</div>
 </div>
 <div class="chat-container" id="chatContainer"></div>
 <div class="input-area-wrapper">
@@ -329,9 +405,20 @@ New Chat
 <button class="scroll-nav-btn" id="envUploadBtn" title="Upload files to sandbox" hidden>
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M12 14V2.5"/><path d="M6.5 8 12 2.5 17.5 8"/></svg>
 </button>
+<div class="agent-tools-row">
 <button class="scroll-nav-btn" id="envArchiveBtn" title="Download sandbox archive" hidden>
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="16" width="18" height="5.5" rx="1.5"/><path d="M12 2.5V14"/><path d="M6.5 8.5 12 14l5.5-5.5"/></svg>
 </button>
+<button class="scroll-nav-btn" id="copyWibecoderBtn" title="Copy workspace\Wibecoder files (excluding pc-bridge)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+</button>
+</div>
+<div class="agent-tools-row">
+<button class="scroll-nav-btn agent-toggle-btn" id="agentModeBtn" title="Agent Mode (Off)">A</button>
+<button class="scroll-nav-btn agent-settings-btn" id="agentSettingsBtn" title="Agent Model Settings" hidden>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+</button>
+</div>
 </div>
 </div>
 </div>
@@ -340,11 +427,17 @@ New Chat
 </div>
 <script src="models.js"></script>
 <script src="projects.js"></script>
+<script src="rate_limiter.js"></script>
+<script src="context_engine.js"></script>
+<script src="agent_tools.js"></script>
+<script src="agent_runtime.js"></script>
 <script>
 const WORKER_URL = 'https://ai.enoxy.workers.dev';
 const NETLIFY_URL = 'https://enoxy-ai.netlify.app/.netlify/functions/chat';
-const SYSTEM_PROMPT_DEFAULT = 'Пиши только полные измененные файлы в формате:\n```filename\ncode\n```\n```filename\ncode\n```\nДля сложных задач(если не указано иное):\nНе упрощай логику, не заменяй решение лёгкими альтернативами, эвристиками.\nРазбей задачу на пошаговый план и выполняй шаги последовательно.\nПо окончании плана все плейсхолдеры должны стать полноценным рабочим кодом.';
-const SYSTEM_PROMPT_PREVIOUS = 'Напиши полные измененные файлы в формате:\n```filename\ncode\n```';
+/* OVHcloud is the only provider the browser can call itself: Cohere answers
+without CORS headers, so it always goes through the worker. */
+const OVH_DIRECT_URL = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
+const SYSTEM_PROMPT_DEFAULT = 'Никогда не упрощай, не ищи лёгких альтернатив, не заменяй решения эвристиками.\nЕсли задача сложная - создай пошаговый план её полного выполнения, выводи план и один или несколько шагов, но не всё сразу.\n\nПиши только полные измененные файлы в формате:\n### filename\n```\ncode\n```';
 const SYSTEM_PROMPT_KEY = 'global';
 const RENDER_INTERVAL = 150;
 const HL_HARD_LIMIT = 1500000;
@@ -363,13 +456,13 @@ const STREAM_RECONNECT_DELAY = 3000;
 const STREAM_EMPTY_LIMIT = 5;
 const STREAM_STALL_LIMIT = 60;
 const SETTLED_OK = new Set(['completed', 'incomplete', 'budget_exceeded', 'requires_continuation']);
+const THINKING_LEVELS = ['auto', 'off', 'low', 'medium', 'high'];
 const hlCache = new Map();
 const resumingRuns = new Set();
 let autoSubset = null;
-let lastCodeBtnAt = 0;
 window.__lastAgentEnvId = '';
-/* Code fences in this app carry file names (index.html, js/app.js), not language
-names, so the grammar is resolved from the extension first. */
+/* Code blocks carry file names (index.html, js/app.js), not language names,
+so the grammar is resolved from the extension first. */
 const EXT_LANGS = {
 js: ['javascript'], mjs: ['javascript'], cjs: ['javascript'], jsx: ['javascript'],
 ts: ['typescript'], tsx: ['typescript'], mts: ['typescript'], cts: ['typescript'],
@@ -390,17 +483,40 @@ const DB_NAME = 'aichats', DB_VERSION = 2, STORE_NAME = 'chats', SP_STORE_NAME =
 let db = null, attachedFiles = [], dragCounter = 0, currentChatId = null, isSearchEnabled = false, currentAbortController = null, isGenerating = false;
 let currentAgentRun = null;
 let useNetlifyProxy = localStorage.getItem('use_netlify_proxy') === 'true';
+let ovhViaWorker = localStorage.getItem('ovh_via_worker') === 'true';
+let thinkingLevel = THINKING_LEVELS.includes(localStorage.getItem('thinking_level')) ? localStorage.getItem('thinking_level') : 'auto';
 let systemPromptEnabled = localStorage.getItem('system_prompt') !== 'false';
 let systemPromptText = SYSTEM_PROMPT_DEFAULT;
 let archiveBusy = false;
 let uploadBusy = false, pendingEnvId = '';
-const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.getElementById('projectsHost'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn'), netlifyProxyToggle = document.getElementById('netlifyProxyToggle'), systemPromptToggle = document.getElementById('systemPromptToggle'), systemPromptBtn = document.getElementById('systemPromptBtn'), spOverlay = document.getElementById('spOverlay'), spTextarea = document.getElementById('spTextarea'), envArchiveBtn = document.getElementById('envArchiveBtn'), envUploadBtn = document.getElementById('envUploadBtn'), envUploadOverlay = document.getElementById('envUploadOverlay'), envUploadStatus = document.getElementById('envUploadStatus');
-/* Sandbox tools only make sense for the managed agent, so they follow the model. */
+const chatContainer = document.getElementById('chatContainer'), promptInput = document.getElementById('promptInput'), sendBtn = document.getElementById('sendBtn'), searchBtn = document.getElementById('searchBtn'), fileInput = document.getElementById('fileInput'), attachBtn = document.getElementById('attachBtn'), attachmentsPreview = document.getElementById('attachmentsPreview'), dragOverlay = document.getElementById('dragOverlay'), newChatBtn = document.getElementById('newChatBtn'), historyList = document.getElementById('historyList'), lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightboxImg'), mobileMenuBtn = document.getElementById('mobileMenuBtn'), mobileSettingsBtn = document.getElementById('mobileSettingsBtn'), mobileOverlay = document.getElementById('mobileOverlay'), sidebar = document.querySelector('.sidebar'), rightPanel = document.getElementById('projectsHost'), scrollUpBtn = document.getElementById('scrollUpBtn'), scrollDownBtn = document.getElementById('scrollDownBtn'), netlifyProxyToggle = document.getElementById('netlifyProxyToggle'), routeToggle = document.getElementById('routeToggle'), viaWorkerToggle = document.getElementById('viaWorkerToggle'), thinkingLevelBtn = document.getElementById('thinkingLevelBtn'), thinkingLevelMenu = document.getElementById('thinkingLevelMenu'), systemPromptToggle = document.getElementById('systemPromptToggle'), systemPromptBtn = document.getElementById('systemPromptBtn'), spOverlay = document.getElementById('spOverlay'), spTextarea = document.getElementById('spTextarea'), envArchiveBtn = document.getElementById('envArchiveBtn'), envUploadBtn = document.getElementById('envUploadBtn'), envUploadOverlay = document.getElementById('envUploadOverlay'), envUploadStatus = document.getElementById('envUploadStatus');
+/* Sandbox tools only make sense for the managed agent, web search only for models
+that support it, and the routing switch only for OVHcloud, so all follow the model. */
 function updateAgentOptions() {
 const entry = AVAILABLE_MODELS.find(m => m.id === selectedModel);
 const isAgent = !!entry?.agent;
 envUploadBtn.hidden = !isAgent;
 envArchiveBtn.hidden = !isAgent;
+routeToggle.hidden = entry?.api !== 'ovh';
+viaWorkerToggle.checked = ovhViaWorker;
+updateSearchButton();
+}
+function updateSearchButton() {
+const entry = AVAILABLE_MODELS.find(m => m.id === selectedModel);
+const canSearch = !!entry?.search;
+searchBtn.disabled = !canSearch;
+searchBtn.classList.toggle('active', canSearch && isSearchEnabled);
+searchBtn.title = canSearch
+? `Search the Web (${isSearchEnabled ? 'Enabled' : 'Disabled'})`
+: 'Web search is not supported by this model';
+}
+function updateThinkingLevelUi() {
+const label = thinkingLevel.charAt(0).toUpperCase() + thinkingLevel.slice(1);
+thinkingLevelBtn.title = `Thinking level: ${label}`;
+thinkingLevelBtn.classList.toggle('active', thinkingLevel !== 'auto');
+thinkingLevelMenu.querySelectorAll('.thinking-level-item').forEach(el => {
+el.classList.toggle('active', el.dataset.level === thinkingLevel);
+});
 }
 function pickLang(list) {
 if (typeof hljs === 'undefined') return null;
@@ -523,9 +639,7 @@ async function loadSystemPrompt() {
 try {
 const rec = await dbOp(SP_STORE_NAME, 'readonly', s => s.get(SYSTEM_PROMPT_KEY));
 if (!rec || typeof rec.text !== 'string') return;
-// Replace only the untouched old default; keep any custom edits.
-systemPromptText = rec.text === SYSTEM_PROMPT_PREVIOUS ? SYSTEM_PROMPT_DEFAULT : rec.text;
-if (systemPromptText !== rec.text) await saveSystemPrompt(systemPromptText);
+systemPromptText = rec.text;
 } catch (e) {}
 }
 async function saveSystemPrompt(text) {
@@ -678,11 +792,11 @@ onEvent(ev);
 } catch (err) {
 if (err.name === 'AbortError' || (signal && signal.aborted)) throw err;
 }
-if (completed || failed || (signal && signal.aborted)) return { completed, failed, gaveUp: false };
+if (completed || failed || (signal && signal.aborted)) return { completed, failed };
 if (gotAny) emptyStreak = 0; else emptyStreak++;
 if (grew) stallStreak = 0; else stallStreak++;
 if (!attached || emptyStreak >= STREAM_EMPTY_LIMIT || stallStreak >= STREAM_STALL_LIMIT) {
-return { completed: false, failed: false, gaveUp: true };
+return { completed: false, failed: false };
 }
 await abortableSleep(STREAM_RECONNECT_DELAY, signal);
 }
@@ -709,7 +823,7 @@ applyAgentState(chat);
 await saveChat(chat);
 if (replace) {
 const answer = chatContainer.querySelector(`[data-id="${msg.id}"]`)?.querySelector('.answer-content');
-if (answer) { answer.innerHTML = marked.parse(text); highlightContainer(answer, true); }
+if (answer) { answer.innerHTML = renderMarkdown(text); highlightContainer(answer, true); }
 }
 } catch (e) {}
 }
@@ -729,7 +843,7 @@ const msg = chat?.messages.find(m => m.agentInteractionId === interactionId);
 const answer = msg ? chatContainer.querySelector(`[data-id="${msg.id}"]`)?.querySelector('.answer-content') : null;
 if (answer && !answer.textContent.trim()) answer.textContent = 'Reconnecting to the running task…';
 let liveText = '', liveThought = '', envId = '', dirty = false, timer = 0;
-const paint = () => { timer = 0; if (answer && dirty) { dirty = false; answer.innerHTML = marked.parse(liveText); highlightContainer(answer, false); } };
+const paint = () => { timer = 0; if (answer && dirty) { dirty = false; answer.innerHTML = renderMarkdown(liveText); highlightContainer(answer, false); } };
 const schedulePaint = () => { dirty = true; if (!timer) timer = setTimeout(paint, RENDER_INTERVAL); };
 let result = { completed: false };
 try {
@@ -754,7 +868,7 @@ paint();
 if (liveText) state = { ...(state || {}), text: liveText, thoughtText: liveThought || (state && state.thoughtText) || '', environmentId: envId || (state && state.environmentId) || '' };
 if (!result.completed) {
 state = await waitInteraction(interactionId, api.key, ctrl.signal, (s) => {
-if (answer && s.text) { answer.innerHTML = marked.parse(s.text); highlightContainer(answer, false); }
+if (answer && s.text) { answer.innerHTML = renderMarkdown(s.text); highlightContainer(answer, false); }
 });
 }
 }
@@ -1052,6 +1166,54 @@ return `<img src="${src}" alt="${escapeHTML(text||'')}" class="clickable-image" 
 }
 }
 });
+/* Ответ приходит как "### filename" + блок без языка: имя заголовка переезжает
+в следующий за ним блок, откуда подсветка берёт грамматику по расширению,
+а свёрнутый блок показывает имя файла вместо "code". */
+let pendingCodeName = '';
+marked.use({
+walkTokens(token) {
+if (token.type === 'heading') {
+const value = String(token.text || '').trim();
+pendingCodeName = looksLikePath(value) ? value : '';
+} else if (token.type === 'code') {
+if (!token.lang && pendingCodeName) token.lang = pendingCodeName;
+pendingCodeName = '';
+}
+}
+});
+function renderMarkdown(src) {
+pendingCodeName = '';
+return marked.parse(src);
+}
+/* Прямой запрос в OVH идёт мимо воркера, поэтому OpenAI-тело собирается здесь. */
+function buildOpenAiMessages(contents, systemPrompt) {
+const messages = [];
+if (systemPrompt) messages.push({ role: 'system', content: systemPrompt });
+contents.forEach(item => {
+const role = item.role === 'model' ? 'assistant' : 'user';
+const textParts = [];
+const imageParts = [];
+(Array.isArray(item.parts) ? item.parts : []).forEach(p => {
+if (p.text) textParts.push(p.text);
+if (p.inlineData) imageParts.push({ type: 'image_url', image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` } });
+});
+if (imageParts.length) {
+const content = [];
+if (textParts.length) content.push({ type: 'text', text: textParts.join('\n') });
+imageParts.forEach(img => content.push(img));
+messages.push({ role, content });
+} else {
+messages.push({ role, content: textParts.join('\n') });
+}
+});
+return messages;
+}
+/* Та же карта уровней, что и в воркере: шаблон Qwen3.8 знает low/medium/xhigh. */
+function ovhReasoningEffort(modelId) {
+if (modelId !== 'Qwen3.8-27B') return '';
+const level = thinkingLevel === 'auto' ? 'medium' : thinkingLevel;
+return level === 'high' ? 'xhigh' : (level === 'off' ? 'low' : level);
+}
 document.onclick = (e) => {
 if (e.target.classList.contains('clickable-image')) {
 lightboxImg.src = e.target.src; lightbox.classList.add('active');
@@ -1059,30 +1221,35 @@ lightboxImg.src = e.target.src; lightbox.classList.add('active');
 lightbox.classList.remove('active'); lightboxImg.src = '';
 }
 };
-/* Code-block buttons act on pointerdown: the answer HTML is rebuilt while
-streaming, so a press-and-release pair would otherwise lose its target. */
-chatContainer.addEventListener('pointerdown', (e) => {
-const collapseBtn = e.target.closest('.collapse-code-btn');
-if (collapseBtn) {
-e.preventDefault();
-lastCodeBtnAt = performance.now();
-const wrapper = collapseBtn.closest('.code-block-wrapper');
+function toggleCodeBlock(btn) {
+const wrapper = btn.closest('.code-block-wrapper');
+if (!wrapper) return;
 const collapsed = wrapper.classList.toggle('collapsed');
-collapseBtn.title = collapsed ? 'Expand code' : 'Collapse code';
+btn.title = collapsed ? 'Expand code' : 'Collapse code';
 if (!collapsed) highlightBlock(wrapper, 'final');
-return;
 }
-const copyBtn = e.target.closest('.copy-code-btn');
-if (copyBtn) {
-e.preventDefault();
-lastCodeBtnAt = performance.now();
-const code = copyBtn.closest('.code-block-wrapper').querySelector('pre code')?.textContent;
+function copyCodeBlock(btn) {
+const code = btn.closest('.code-block-wrapper')?.querySelector('pre code')?.textContent;
 if (!code) return;
 navigator.clipboard.writeText(code).then(() => {
-copyBtn.classList.add('copied');
-setTimeout(() => copyBtn.classList.remove('copied'), 2000);
+btn.classList.add('copied');
+setTimeout(() => btn.classList.remove('copied'), 2000);
 }).catch(() => {});
 }
+/* Ответ перерисовывается во время стрима, поэтому кнопки кода срабатывают на
+pointerdown: пара press/release иначе теряет цель. Клавиатура идёт отдельно. */
+chatContainer.addEventListener('pointerdown', (e) => {
+const collapseBtn = e.target.closest('.collapse-code-btn');
+if (collapseBtn) { e.preventDefault(); toggleCodeBlock(collapseBtn); return; }
+const copyBtn = e.target.closest('.copy-code-btn');
+if (copyBtn) { e.preventDefault(); copyCodeBlock(copyBtn); }
+});
+chatContainer.addEventListener('keydown', (e) => {
+if (e.key !== 'Enter' && e.key !== ' ') return;
+const btn = e.target.closest('.collapse-code-btn, .copy-code-btn');
+if (!btn) return;
+e.preventDefault();
+if (btn.classList.contains('collapse-code-btn')) toggleCodeBlock(btn); else copyCodeBlock(btn);
 });
 async function answerTextOf(msgEl) {
 const chat = await getChat(currentChatId);
@@ -1091,29 +1258,6 @@ if (typeof stored === 'string' && stored.length) return stored;
 return msgEl.querySelector('.answer-content')?.innerText || '';
 }
 chatContainer.onclick = async (e) => {
-const fromPointer = performance.now() - lastCodeBtnAt < 700;
-const btnCopyCode = e.target.closest('.copy-code-btn');
-if (btnCopyCode) {
-if (fromPointer) return;
-const code = btnCopyCode.closest('.code-block-wrapper').querySelector('pre code')?.textContent;
-if (code) {
-try {
-await navigator.clipboard.writeText(code);
-btnCopyCode.classList.add('copied');
-setTimeout(() => btnCopyCode.classList.remove('copied'), 2000);
-} catch (err) {}
-}
-return;
-}
-const btnCollapseCode = e.target.closest('.collapse-code-btn');
-if (btnCollapseCode) {
-if (fromPointer) return;
-const wrapper = btnCollapseCode.closest('.code-block-wrapper');
-const collapsed = wrapper.classList.toggle('collapsed');
-btnCollapseCode.title = collapsed ? 'Expand code' : 'Collapse code';
-if (!collapsed) highlightBlock(wrapper, 'final');
-return;
-}
 const btnApply = e.target.closest('.message-apply-btn');
 if (btnApply) {
 const msgEl = btnApply.closest('.message');
@@ -1225,7 +1369,7 @@ let isAgent = false, agentCreated = false, agentEnvIdNew = '', agentInteractionI
 let renderTimer = 0, lastRenderAt = 0, answerDirty = false, thoughtDirty = false;
 let answerWrapper = null, thinkingWrapper = null, thinkingDetails = null;
 let onVisible = null, onThinkingToggle = null, onHoldDown = null, onHoldUp = null;
-let holdDepth = 0, streamDone = false;
+let holdDepth = 0, streamDone = false, ovhDirect = false;
 // Chunks only append to strings. Painting is coalesced to one pass per
 // RENDER_INTERVAL, skipped while the tab is hidden or the pointer is held
 // inside the answer, and collapsed blocks keep their state across repaints.
@@ -1237,14 +1381,14 @@ const atBottom = isUserAtBottom();
 if (answerDirty) {
 answerDirty = false;
 const keep = readCollapsed(answerWrapper);
-answerWrapper.innerHTML = marked.parse(accumulatedAnswer.replace(/\n{3,}/g, '\n'));
+answerWrapper.innerHTML = renderMarkdown(accumulatedAnswer.replace(/\n{3,}/g, '\n'));
 applyCollapsed(answerWrapper, keep);
 highlightContainer(answerWrapper, streamDone);
 }
 if (thoughtDirty && thinkingDetails && thinkingDetails.open) {
 thoughtDirty = false;
 const keep = readCollapsed(thinkingWrapper);
-thinkingWrapper.innerHTML = marked.parse(accumulatedThought.replace(/\n{3,}/g, '\n'));
+thinkingWrapper.innerHTML = renderMarkdown(accumulatedThought.replace(/\n{3,}/g, '\n\n'));
 applyCollapsed(thinkingWrapper, keep);
 highlightContainer(thinkingWrapper, streamDone);
 }
@@ -1276,8 +1420,9 @@ const node = aiMessageElement.querySelector('.message-text');
 if (node) node.textContent = text;
 };
 try {
+const useMultiAgent = typeof AgentRuntime !== 'undefined' && AgentRuntime.isAgentModeEnabled();
 const activeApiObj = getActiveApiObject();
-if (!activeApiObj?.key) {
+if (!useMultiAgent && !hasUsableApi(activeApiObj)) {
 clearInterval(timerInterval); if (timerEl) timerEl.remove();
 aiMessageElement.querySelector('.message-text').textContent = 'Error: Please add and select a valid API key first.';
 return setGeneratingState(false);
@@ -1288,12 +1433,71 @@ setGeneratingState(true);
 const chat = await getChat(chatId);
 const history = (chat?.messages || []).map(m => ({ role: m.role, parts: m.parts, reasoningDetails: m.reasoningDetails }));
 const modelEntry = AVAILABLE_MODELS.find(m => m.id === modelVal);
-const apiModelId = modelEntry?.modelId || modelVal;
-isAgent = !!modelEntry?.agent;
+isAgent = !useMultiAgent && !!modelEntry?.agent;
 agentEnvIdNew = chat?.agentEnvId || '';
 agentInteractionIdNew = chat?.agentInteractionId || '';
 agentStatusNew = chat?.agentStatus || '';
 const spText = systemPromptEnabled ? systemPromptText.trim() : '';
+if (useMultiAgent) {
+const textNode = aiMessageElement.querySelector('.message-text');
+textNode.innerHTML = `<details class="thinking-details" style="display:none;" open><summary class="thinking-summary">Agent Steps</summary><div class="thinking-content"></div></details><div class="answer-content"></div>`;
+thinkingDetails = textNode.querySelector('.thinking-details');
+thinkingWrapper = textNode.querySelector('.thinking-content');
+answerWrapper = textNode.querySelector('.answer-content');
+onVisible = () => { if (document.visibilityState === 'visible') flushRender(); };
+document.addEventListener('visibilitychange', onVisible);
+onThinkingToggle = () => {
+if (!thinkingDetails.open) return;
+flushRender();
+highlightContainer(thinkingWrapper, true);
+};
+thinkingDetails.addEventListener('toggle', onThinkingToggle);
+onHoldDown = () => { holdDepth++; };
+textNode.addEventListener('pointerdown', onHoldDown);
+onHoldUp = () => { if (holdDepth > 0) { holdDepth = 0; flushRender(); } };
+window.addEventListener('pointerup', onHoldUp);
+window.addEventListener('pointercancel', onHoldUp);
+const lastUserMsg = [...history].reverse().find(m => m.role !== 'model');
+const userText = lastUserMsg?.parts?.map(p => p.text || '').join('\n') || '';
+const userImgs = (lastUserMsg?.parts || []).filter(p => p && p.inlineData);
+const res = await AgentRuntime.runAgentTurn({
+chat,
+userPrompt: userText,
+attachedImages: userImgs,
+systemPromptBase: spText,
+useWebSearch,
+signal,
+callbacks: {
+onThought: (fullThought) => {
+accumulatedThought = fullThought;
+thoughtDirty = true;
+if (thinkingDetails && thinkingDetails.style.display === 'none') thinkingDetails.style.display = 'block';
+scheduleRender();
+},
+onAnswer: (fullAns) => {
+accumulatedAnswer = fullAns;
+answerDirty = true;
+scheduleRender();
+},
+onStatus: (st) => {
+if (thinkingDetails) {
+const sum = thinkingDetails.querySelector('.thinking-summary');
+if (sum) sum.textContent = `Agent Steps (${st})`;
+}
+}
+}
+});
+accumulatedAnswer = res.answer || accumulatedAnswer;
+accumulatedThought = res.thought || accumulatedThought;
+answerDirty = true; thoughtDirty = true; streamDone = true;
+flushRender();
+if (thinkingDetails && accumulatedThought) thinkingDetails.removeAttribute('open');
+if (!accumulatedAnswer) {
+accumulatedAnswer = 'Agent finished with no text output.';
+answerWrapper.textContent = accumulatedAnswer;
+answerDirty = false;
+}
+} else {
 let apiContents = history;
 let outgoingSystemPrompt = '';
 let previousInteractionId = '';
@@ -1328,37 +1532,54 @@ apiContents = [{ role: 'user', parts }];
 outgoingSystemPrompt = spText;
 }
 const activeType = activeApiObj.type || 'gemini';
-const endpoint = (useNetlifyProxy && (activeType === 'grok' || activeType === 'openrouter')) ? NETLIFY_URL : WORKER_URL;
+ovhDirect = activeType === 'ovh' && !ovhViaWorker;
+const endpoint = ovhDirect ? OVH_DIRECT_URL
+: ((useNetlifyProxy && (activeType === 'grok' || activeType === 'openrouter')) ? NETLIFY_URL : WORKER_URL);
+// Same budget as the worker uses: reasoning must not eat the whole completion.
+const ovhMaxOut = (modelVal === 'qwen3-vl-30b-a3b' || modelVal === 'Olala-v1.0-mini-7A1B') ? 16384 : 32768;
+const ovhEffort = ovhReasoningEffort(modelVal);
 const searchOn = useWebSearch && !!modelEntry?.search;
 let agentEnvIdSent = agentEnvIdNew || chat?.agentEnvId || '';
 let response = null, errRaw = '';
-let envResetDone = false, busyWaitDone = false;
+let envResetDone = false, busyWaitDone = false, effortDropped = false;
 // A dead sandbox is replaced with a fresh one, and a still-running previous
 // interaction is waited out; the server-side conversation is kept intact.
 while (true) {
 // text/plain keeps this a CORS "simple request", so the browser sends no
 // preflight OPTIONS (Netlify answers OPTIONS itself, without our headers).
 // The body is still JSON and both proxies parse it with .json().
-response = await fetch(endpoint, {
-method: 'POST',
-headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-body: JSON.stringify({
+// The direct OVH call is a real OpenAI request, so it needs its own shape.
+const headers = ovhDirect
+? { 'Content-Type': 'application/json' }
+: { 'Content-Type': 'text/plain;charset=UTF-8' };
+if (ovhDirect && activeApiObj.key) headers['Authorization'] = `Bearer ${activeApiObj.key}`;
+let payload;
+if (ovhDirect) {
+payload = { model: modelVal, messages: buildOpenAiMessages(apiContents, outgoingSystemPrompt), stream: true, max_tokens: ovhMaxOut };
+if (ovhEffort && !effortDropped) payload.reasoning_effort = ovhEffort;
+} else {
+payload = {
 contents: apiContents,
-model: apiModelId,
+model: modelVal,
 webSearch: searchOn,
 key: activeApiObj.key,
 apiType: activeType,
 accountId: activeApiObj.accountId || '',
 agentEnvId: agentEnvIdSent,
 previousInteractionId,
-systemPrompt: outgoingSystemPrompt
-}),
-signal
-});
+systemPrompt: outgoingSystemPrompt,
+thinkingLevel
+};
+}
+response = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(payload), signal });
 if (response.ok) { errRaw = ''; break; }
 errRaw = await response.text().catch(() => '');
 let parsedErr = null;
 try { parsedErr = JSON.parse(errRaw); } catch (e) {}
+if (ovhDirect && !effortDropped && response.status === 400 && /reasoning_effort/i.test(errRaw)) {
+effortDropped = true;
+continue;
+}
 if (isAgent && parsedErr && parsedErr.envReset && !envResetDone) {
 envResetDone = true;
 agentEnvIdSent = '';
@@ -1388,6 +1609,7 @@ const errObj = parsedErr.error;
 serverError = (typeof errObj === 'string' ? errObj : errObj?.message) || parsedErr.message || "";
 provider = parsedErr.provider ? ` [${parsedErr.provider}]` : "";
 } catch (e) {}
+if (!provider && ovhDirect) provider = ' [ovh direct]';
 if (!serverError && errRaw.includes("524")) serverError = "Cloudflare Timeout (524)";
 if (!serverError) serverError = (errRaw && errRaw.length <= 300) ? errRaw : (response.statusText || 'Server Error');
 textNode.textContent = `Error ${response.status}${provider}: ${serverError}`;
@@ -1411,7 +1633,6 @@ onHoldUp = () => { if (holdDepth > 0) { holdDepth = 0; flushRender(); } };
 window.addEventListener('pointerup', onHoldUp);
 window.addEventListener('pointercancel', onHoldUp);
 if (isAgent) {
-let sawCompleted = false, streamFailed = false;
 const runMarker = (status) => `*→ run ${String(agentInteractionIdNew).slice(0, 12)} · ${status || 'in_progress'}*\n`;
 const processAgentEvent = (parsed) => {
 const type = parsed.event_type;
@@ -1431,14 +1652,12 @@ currentAgentRun = { interactionId: agentInteractionIdNew, key: activeApiObj.key 
 persistAgentHandle(chatId, aiMsgId, agentInteractionIdNew, agentEnvIdNew, agentStatusNew);
 scheduleRender();
 } else {
-sawCompleted = true;
 agentStatusNew = it.status || 'completed';
 if (it.status && it.status !== 'completed') pushAnswer(`\n[${it.status}]`);
 }
 return;
 }
 if (type === 'error') {
-streamFailed = true;
 const msg = parsed.error?.message || 'Agent error';
 accumulatedAnswer = `Error [antigravity]: ${msg}`;
 answerDirty = true;
@@ -1456,11 +1675,7 @@ if (d.type === 'text') pushAnswer(d.text || '');
 else if (d.type === 'thought_summary' && d.content?.type === 'text') pushThought(d.content.text || '');
 }
 };
-/* Start: a background create answers with JSON, an older foreground create
-   answers with SSE. Both are accepted, so a client/worker version skew can
-   never silently swallow every event and end on an empty answer. */
-const ctype = (response.headers.get('Content-Type') || '').toLowerCase();
-if (ctype.includes('application/json')) {
+// background=true: create always answers with JSON carrying the interaction id.
 const created = await response.json().catch(() => null);
 const id = (created && created.interactionId) || '';
 if (!id) {
@@ -1470,10 +1685,6 @@ throw new Error((typeof e === 'string' ? e : e?.message) || 'Agent create return
 agentInteractionIdNew = id;
 if (created.environmentId) { agentEnvIdNew = created.environmentId; window.__lastAgentEnvId = created.environmentId; }
 agentStatusNew = created.status || 'in_progress';
-} else {
-await readAgentSSE(response, processAgentEvent);
-}
-if (!agentInteractionIdNew) throw new Error('Agent did not return an interaction id');
 agentCreated = true;
 currentAgentRun = { interactionId: agentInteractionIdNew, key: activeApiObj.key };
 await persistAgentHandle(chatId, aiMsgId, agentInteractionIdNew, agentEnvIdNew, agentStatusNew);
@@ -1483,10 +1694,7 @@ accumulatedThought = runMarker(agentStatusNew);
 thoughtDirty = true;
 if (thinkingDetails) thinkingDetails.style.display = 'block';
 flushRender();
-let watch = { completed: sawCompleted, failed: streamFailed, gaveUp: false };
-if (!watch.completed && !watch.failed) {
-watch = await watchAgentRun(agentInteractionIdNew, activeApiObj.key, signal, processAgentEvent);
-}
+const watch = await watchAgentRun(agentInteractionIdNew, activeApiObj.key, signal, processAgentEvent);
 streamDone = true;
 flushRender();
 // Could not attach to the live view: the background run is still alive, so the
@@ -1506,7 +1714,7 @@ if (state.status && state.status !== 'completed') pushThought(`\n*[${state.statu
 flushRender();
 }
 /* Never hide the reason behind a bare "empty response": ask the interaction
-   for its real status, error and response shape, and show them. */
+for its real status, error and response shape, and show them. */
 if (!accumulatedAnswer && !signal.aborted) {
 const probe = await fetchInteractionState(agentInteractionIdNew, activeApiObj.key, signal).catch(() => null);
 if (probe) {
@@ -1575,9 +1783,13 @@ if (streamError && !accumulatedAnswer) throw streamError;
 }
 if (thinkingDetails && accumulatedThought) thinkingDetails.removeAttribute('open');
 if (!accumulatedAnswer) {
-accumulatedAnswer = 'Received empty response.';
+// Reasoning without an answer means the completion budget ran out mid-thinking.
+accumulatedAnswer = accumulatedThought
+? 'The model spent the whole output budget on reasoning and returned no answer. Lower the Thinking level (bulb icon) or pick another model.'
+: 'Received empty response.';
 answerWrapper.textContent = accumulatedAnswer;
 answerDirty = false;
+}
 }
 } catch (error) {
 const target = answerWrapper || aiMessageElement.querySelector('.message-text');
@@ -1588,9 +1800,14 @@ accumulatedAnswer = accumulatedAnswer ? accumulatedAnswer + '\n[stopped]' : 'Gen
 if (isAgent && agentCreated) agentStatusNew = 'cancelled';
 } else {
 accumulatedAnswer = `Network error: ${error.message}`;
+if (ovhDirect) {
+accumulatedAnswer += accumulatedThought
+? ' — direct OVHcloud SSE stream dropped mid-response (HTTP/2 reset or idle timeout, not CORS). Turn the CloudFlare checkbox on to route it through the worker.'
+: ' — direct OVHcloud call failed (CORS or network). Turn the CloudFlare checkbox on to route it through the worker.';
+}
 }
 if (answerWrapper) {
-answerWrapper.innerHTML = marked.parse(accumulatedAnswer);
+answerWrapper.innerHTML = renderMarkdown(accumulatedAnswer);
 highlightContainer(answerWrapper, true);
 } else if (target) {
 target.textContent = accumulatedAnswer;
@@ -1633,10 +1850,13 @@ async function sendMessage() {
 if (isGenerating) return stopGeneration();
 const prompt = promptInput.value.trim(), model = selectedModel;
 if (!prompt && !attachedFiles.length) return;
+const useMultiAgent = typeof AgentRuntime !== 'undefined' && AgentRuntime.isAgentModeEnabled();
+if (!useMultiAgent) {
 const activeApiObj = getActiveApiObject();
-if (!activeApiObj?.key) return;
+if (!hasUsableApi(activeApiObj)) return;
 const requiredType = getRequiredApiTypeForModel(model);
 if ((activeApiObj.type || 'gemini') !== requiredType) return;
+}
 clearAllTimers();
 const userTextToShow = prompt, userMsgId = Date.now().toString();
 const parts = prompt ? [{ text: prompt }] : [];
@@ -1645,25 +1865,25 @@ const userMsgObj = { id: userMsgId, role: 'user', parts, displayText: userTextTo
 let isFirstMessage = false;
 if (!currentChatId) {
 isFirstMessage = true; currentChatId = Date.now().toString();
-await saveChat({ id: currentChatId, title: getChatTitle(prompt), model, createdAt: Date.now(), messages: [userMsgObj], agentInteractionId: '', agentEnvId: pendingEnvId || '', agentStatus: '' });
+await saveChat({ id: currentChatId, title: getChatTitle(prompt), createdAt: Date.now(), messages: [userMsgObj], agentInteractionId: '', agentEnvId: pendingEnvId || '', agentStatus: '' });
 localStorage.setItem('active_chat_id', currentChatId);
 } else {
 const chat = await getChat(currentChatId);
 if (chat) { chat.messages.push(userMsgObj); await saveChat(chat); }
 }
-appendMessage('User', userTextToShow, 'user', userMsgId, parts);
+appendMessage(userTextToShow, 'user', userMsgId, parts);
 promptInput.value = ''; adjustInputHeight(); attachedFiles = []; renderAttachments();
 if (isFirstMessage) await loadHistory();
 const aiMsgId = (Date.now() + 1).toString();
-const aiMessageElement = appendMessage('', '', 'ai', aiMsgId);
+const aiMessageElement = appendMessage('', 'ai', aiMsgId);
 await requestAIResponse(currentChatId, model, aiMsgId, aiMessageElement, isSearchEnabled);
 }
-function appendMessage(sender, text, type, msgId, parts = [], thoughtText = "") {
+function appendMessage(text, type, msgId, parts = [], thoughtText = "") {
 const msg = document.createElement('div');
 msg.className = `message ${type}`; msg.setAttribute('data-id', msgId);
 const isUser = type === 'user';
 const contentHTML = isUser ? `<div class="message-text">${escapeHTML(text)}</div>` :
-`<div class="message-text">${thoughtText ? `<details class="thinking-details"><summary class="thinking-summary">Thinking</summary><div class="thinking-content">${marked.parse(thoughtText)}</div></details>` : ''}<div class="answer-content">${text}</div></div>`;
+`<div class="message-text">${thoughtText ? `<details class="thinking-details"><summary class="thinking-summary">Thinking</summary><div class="thinking-content">${renderMarkdown(thoughtText)}</div></details>` : ''}<div class="answer-content">${text}</div></div>`;
 let attachmentsHTML = '';
 const inlineDatas = (parts || []).filter(p => p.inlineData);
 if (inlineDatas.length) {
@@ -1725,7 +1945,7 @@ currentChatId = chatId; localStorage.setItem('active_chat_id', chatId); chatCont
 pendingEnvId = '';
 chat.messages.forEach(msg => {
 const isUser = msg.role === 'user';
-appendMessage(isUser ? 'User' : 'Model', isUser ? msg.displayText : marked.parse(msg.displayText || ''), isUser ? 'user' : 'ai', msg.id, msg.parts, msg.thoughtText || "");
+appendMessage(isUser ? msg.displayText : renderMarkdown(msg.displayText || ''), isUser ? 'user' : 'ai', msg.id, msg.parts, msg.thoughtText || "");
 });
 document.querySelectorAll('.history-item').forEach(i => i.classList.toggle('active', i.dataset.id === chatId));
 window.__lastAgentEnvId = chat.agentEnvId || '';
@@ -1768,9 +1988,9 @@ chat.messages = chat.messages.slice(0, keepCount);
 applyAgentState(chat);
 await saveChat(chat);
 chatContainer.innerHTML = '';
-chat.messages.forEach(msg => appendMessage(msg.role === 'user' ? 'User' : 'Model', msg.role === 'user' ? msg.displayText : marked.parse(msg.displayText || ''), msg.role === 'user' ? 'user' : 'ai', msg.id, msg.parts, msg.thoughtText || ""));
+chat.messages.forEach(msg => appendMessage(msg.role === 'user' ? msg.displayText : renderMarkdown(msg.displayText || ''), msg.role === 'user' ? 'user' : 'ai', msg.id, msg.parts, msg.thoughtText || ""));
 const aiMsgId = Date.now().toString();
-const aiMessageElement = appendMessage('', '', 'ai', aiMsgId);
+const aiMessageElement = appendMessage('', 'ai', aiMsgId);
 await requestAIResponse(currentChatId, selectedModel, aiMsgId, aiMessageElement, isSearchEnabled);
 }
 async function branchFromMessage(msgId) {
@@ -1783,7 +2003,7 @@ const newChatId = Date.now().toString();
 const baseTitle = chat.title.replace(/\s\([^)]+\)$/, '');
 const kept = chat.messages.slice(0, clickIdx + 1);
 const state = agentStateFromMessages(kept);
-await saveChat({ id: newChatId, title: baseTitle + ' (Branch)', model: selectedModel, createdAt: Date.now(), messages: kept, agentInteractionId: state.agentInteractionId, agentEnvId: state.agentEnvId, agentStatus: state.agentStatus });
+await saveChat({ id: newChatId, title: baseTitle + ' (Branch)', createdAt: Date.now(), messages: kept, agentInteractionId: state.agentInteractionId, agentEnvId: state.agentEnvId, agentStatus: state.agentStatus });
 await loadHistory(); await restoreChat(newChatId);
 }
 function updateHeaderButtonHighlights() {
@@ -1795,16 +2015,6 @@ rightPanel.classList.toggle('closed', isClosed);
 localStorage.setItem('projects_panel_closed', isClosed ? 'true' : 'false');
 updateHeaderButtonHighlights();
 }
-// Kept under the old name: models.js calls this to reveal the API manager.
-// The API manager is always visible in the left sidebar now, so this only
-// opens the drawer on small screens.
-function setRightPanelClosedState(isClosed) {
-if (window.innerWidth <= 768) {
-sidebar.classList.add('open');
-mobileOverlay.classList.add('active');
-updateHeaderButtonHighlights();
-}
-}
 mobileMenuBtn.onclick = () => { sidebar.classList.toggle('open'); mobileOverlay.classList.toggle('active', sidebar.classList.contains('open')); updateHeaderButtonHighlights(); };
 mobileSettingsBtn.onclick = () => setProjectsPanelClosed(!rightPanel.classList.contains('closed'));
 mobileOverlay.onclick = closeMobilePanels;
@@ -1813,14 +2023,29 @@ newChatBtn.onclick = startNewChat;
 sendBtn.onclick = () => isGenerating ? stopGeneration() : sendMessage();
 promptInput.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!isGenerating) sendMessage(); } };
 searchBtn.onclick = () => {
+if (searchBtn.disabled) return;
 isSearchEnabled = !isSearchEnabled;
-searchBtn.classList.toggle('active', isSearchEnabled);
-searchBtn.title = `Search the Web (${isSearchEnabled ? 'Enabled' : 'Disabled'})`;
+updateSearchButton();
 };
+thinkingLevelBtn.onclick = (e) => { e.stopPropagation(); thinkingLevelMenu.classList.toggle('show'); };
+thinkingLevelMenu.onclick = (e) => {
+const item = e.target.closest('.thinking-level-item');
+if (!item) return;
+e.stopPropagation();
+thinkingLevel = item.dataset.level;
+localStorage.setItem('thinking_level', thinkingLevel);
+updateThinkingLevelUi();
+thinkingLevelMenu.classList.remove('show');
+};
+document.addEventListener('click', () => thinkingLevelMenu.classList.remove('show'));
 netlifyProxyToggle.checked = useNetlifyProxy;
 netlifyProxyToggle.onchange = () => {
 useNetlifyProxy = netlifyProxyToggle.checked;
 localStorage.setItem('use_netlify_proxy', useNetlifyProxy ? 'true' : 'false');
+};
+viaWorkerToggle.onchange = () => {
+ovhViaWorker = viaWorkerToggle.checked;
+localStorage.setItem('ovh_via_worker', ovhViaWorker ? 'true' : 'false');
 };
 systemPromptToggle.checked = systemPromptEnabled;
 systemPromptToggle.onchange = () => {
@@ -1854,9 +2079,192 @@ handleUploadDrop(entries, plain);
 });
 document.addEventListener('keydown', (e) => {
 if (e.key !== 'Escape') return;
+if (agentSettingsOverlay && !agentSettingsOverlay.hidden) { e.stopPropagation(); closeAgentSettings(); return; }
 if (!spOverlay.hidden) { e.stopPropagation(); closeSystemPrompt(); return; }
 if (!envUploadOverlay.hidden) { e.stopPropagation(); closeEnvUpload(); }
 }, true);
+/* ---------- Agent Mode UI & Settings Modal ---------- */
+const agentModeBtn = document.getElementById('agentModeBtn');
+const agentSettingsBtn = document.getElementById('agentSettingsBtn');
+const agentSettingsOverlay = document.getElementById('agentSettingsOverlay');
+const agentSettingsBody = document.getElementById('agentSettingsBody');
+const agentSettingsCount = document.getElementById('agentSettingsCount');
+const agentBridgeStatus = document.getElementById('agentBridgeStatus');
+const agentSelectAllBtn = document.getElementById('agentSelectAllBtn');
+const agentDeselectAllBtn = document.getElementById('agentDeselectAllBtn');
+const agentClearCooldownsBtn = document.getElementById('agentClearCooldownsBtn');
+const agentSettingsCloseBtn = document.getElementById('agentSettingsCloseBtn');
+
+function updateAgentModeUi() {
+if (typeof AgentRuntime === 'undefined') return;
+const on = AgentRuntime.isAgentModeEnabled();
+if (agentModeBtn) {
+agentModeBtn.classList.toggle('active', on);
+agentModeBtn.title = on ? 'Agent Mode (Enabled)' : 'Agent Mode (Off)';
+}
+if (agentSettingsBtn) agentSettingsBtn.hidden = !on;
+}
+
+function renderAgentSettings() {
+if (!agentSettingsBody || typeof AgentRuntime === 'undefined') return;
+const selected = new Set(AgentRuntime.getAgentSelectedModels());
+const allSearch = Array.isArray(AgentRuntime.ALL_SEARCH_PROVIDERS) ? AgentRuntime.ALL_SEARCH_PROVIDERS : ['you', 'firecrawl', 'tavily'];
+const enabledSearch = new Set(typeof AgentRuntime.getAgentSearchProviders === 'function' ? AgentRuntime.getAgentSearchProviders() : allSearch);
+const groups = new Map();
+AVAILABLE_MODELS.forEach(m => {
+if (!groups.has(m.api)) groups.set(m.api, []);
+groups.get(m.api).push(m);
+});
+
+let html = '';
+groups.forEach((models, apiType) => {
+const label = API_TYPES[apiType]?.label || apiType.toUpperCase();
+const isShared = typeof PROVIDER_LIMITS !== 'undefined' && !!PROVIDER_LIMITS[apiType]?.sharedDaily;
+const sharedTag = isShared ? ' <span style="font-weight:400;text-transform:none;color:#fdd663;">(shared limits)</span>' : '';
+const isKeyless = !!API_TYPES[apiType]?.keyless;
+const hasKey = isKeyless || savedApis.some(a => (a.type || 'gemini') === apiType && hasUsableApi(a));
+html += `<div class="agent-provider-group" data-api="${apiType}">
+<div class="agent-provider-header">
+<span>${escapeHTML(label)}${sharedTag}</span>
+<button type="button" class="agent-mini-btn agent-group-toggle" data-api="${apiType}">Toggle ${escapeHTML(label)}</button>
+</div>`;
+models.forEach(m => {
+const checked = selected.has(m.id) ? 'checked' : '';
+const cd = typeof RateLimitManager !== 'undefined' ? RateLimitManager.getCooldownState(m.id) : { inCooldown: false };
+let statusBadge = hasKey
+? `<span class="agent-badge ok">${isKeyless ? 'Keyless' : 'API OK'}</span>`
+: `<span class="agent-badge nokey">No Key</span>`;
+if (cd.inCooldown) {
+const sec = Math.ceil(cd.remainingMs / 1000);
+statusBadge = `<span class="agent-badge cd" title="${escapeHTML(cd.reason)}">Cooldown ${sec}s</span>`;
+}
+const tags = `${m.vision ? '<span class="agent-badge">Vision</span>' : ''}${m.search ? '<span class="agent-badge">Search</span>' : ''}${m.agent ? '<span class="agent-badge">Antigravity</span>' : ''}`;
+html += `<label class="agent-model-row">
+<input type="checkbox" class="agent-model-chk" value="${escapeHTML(m.id)}" ${checked}>
+<span class="agent-model-label" title="${escapeHTML(m.id)}">${escapeHTML(m.name)}</span>
+<span class="agent-model-badges">${tags}${statusBadge}</span>
+</label>`;
+});
+html += `</div>`;
+});
+
+html += `<div class="agent-provider-group" data-api="web-search">
+<div class="agent-provider-header">
+<span>Web Search Providers <span style="font-weight:400;text-transform:none;color:#8ab4f8;">(round-robin)</span></span>
+<button type="button" class="agent-mini-btn agent-search-group-toggle">Toggle Search</button>
+</div>`;
+allSearch.forEach(p => {
+const label = API_TYPES[p]?.label || p.toUpperCase();
+const checked = enabledSearch.has(p) ? 'checked' : '';
+const hasKey = savedApis.some(a => a.type === p && hasUsableApi(a));
+const statusBadge = hasKey
+? '<span class="agent-badge ok">API OK</span>'
+: '<span class="agent-badge nokey">No Key</span>';
+html += `<label class="agent-model-row">
+<input type="checkbox" class="agent-search-chk" value="${escapeHTML(p)}" ${checked}>
+<span class="agent-model-label" title="${escapeHTML(p)}">${escapeHTML(label)}</span>
+<span class="agent-model-badges"><span class="agent-badge">Search API</span>${statusBadge}</span>
+</label>`;
+});
+html += `</div>`;
+
+agentSettingsBody.innerHTML = html;
+if (agentSettingsCount) agentSettingsCount.textContent = `${selected.size} of ${AVAILABLE_MODELS.length} models selected`;
+if (agentBridgeStatus) {
+const connected = typeof AgentTools !== 'undefined' && AgentTools.isBridgeConnected();
+agentBridgeStatus.textContent = connected ? 'PC Bridge: Connected' : 'PC Bridge: Stub mode';
+}
+}
+
+function openAgentSettings() {
+renderAgentSettings();
+if (agentSettingsOverlay) agentSettingsOverlay.hidden = false;
+}
+function closeAgentSettings() {
+if (agentSettingsOverlay) agentSettingsOverlay.hidden = true;
+}
+
+if (agentModeBtn) {
+agentModeBtn.onclick = () => {
+if (typeof AgentRuntime === 'undefined') return;
+const next = !AgentRuntime.isAgentModeEnabled();
+AgentRuntime.setAgentModeEnabled(next);
+updateAgentModeUi();
+};
+}
+if (agentSettingsBtn) agentSettingsBtn.onclick = openAgentSettings;
+if (agentSettingsCloseBtn) agentSettingsCloseBtn.onclick = closeAgentSettings;
+if (agentSettingsOverlay) agentSettingsOverlay.addEventListener('pointerdown', (e) => { if (e.target === agentSettingsOverlay) closeAgentSettings(); });
+if (agentSettingsBody) {
+agentSettingsBody.addEventListener('change', (e) => {
+if (e.target.classList.contains('agent-search-chk')) {
+const checkedSearch = Array.from(agentSettingsBody.querySelectorAll('.agent-search-chk:checked')).map(el => el.value);
+if (typeof AgentRuntime.setAgentSearchProviders === 'function') AgentRuntime.setAgentSearchProviders(checkedSearch);
+return;
+}
+if (!e.target.classList.contains('agent-model-chk')) return;
+const checkedIds = Array.from(agentSettingsBody.querySelectorAll('.agent-model-chk:checked')).map(el => el.value);
+AgentRuntime.setAgentSelectedModels(checkedIds);
+if (agentSettingsCount) agentSettingsCount.textContent = `${checkedIds.length} of ${AVAILABLE_MODELS.length} models selected`;
+});
+agentSettingsBody.addEventListener('click', (e) => {
+const searchBtnToggle = e.target.closest('.agent-search-group-toggle');
+if (searchBtnToggle) {
+const chks = Array.from(agentSettingsBody.querySelectorAll('.agent-search-chk'));
+const allChecked = chks.every(c => c.checked);
+chks.forEach(c => { c.checked = !allChecked; });
+const checkedSearch = Array.from(agentSettingsBody.querySelectorAll('.agent-search-chk:checked')).map(el => el.value);
+if (typeof AgentRuntime.setAgentSearchProviders === 'function') AgentRuntime.setAgentSearchProviders(checkedSearch);
+return;
+}
+const btn = e.target.closest('.agent-group-toggle');
+if (!btn) return;
+const group = btn.closest('.agent-provider-group');
+const chks = Array.from(group.querySelectorAll('.agent-model-chk'));
+const allChecked = chks.every(c => c.checked);
+chks.forEach(c => { c.checked = !allChecked; });
+const checkedIds = Array.from(agentSettingsBody.querySelectorAll('.agent-model-chk:checked')).map(el => el.value);
+AgentRuntime.setAgentSelectedModels(checkedIds);
+if (agentSettingsCount) agentSettingsCount.textContent = `${checkedIds.length} of ${AVAILABLE_MODELS.length} models selected`;
+});
+}
+const agentResetDefaultBtn = document.getElementById('agentResetDefaultBtn');
+if (agentResetDefaultBtn) {
+agentResetDefaultBtn.onclick = () => {
+AgentRuntime.resetAgentSelectedModels();
+if (typeof AgentRuntime.resetAgentSearchProviders === 'function') AgentRuntime.resetAgentSearchProviders();
+renderAgentSettings();
+};
+}
+if (agentSelectAllBtn) {
+agentSelectAllBtn.onclick = () => {
+AgentRuntime.setAgentSelectedModels(AVAILABLE_MODELS.map(m => m.id));
+if (typeof AgentRuntime.resetAgentSearchProviders === 'function') AgentRuntime.resetAgentSearchProviders();
+renderAgentSettings();
+};
+}
+if (agentDeselectAllBtn) {
+agentDeselectAllBtn.onclick = () => {
+AgentRuntime.setAgentSelectedModels([]);
+renderAgentSettings();
+};
+}
+if (agentClearCooldownsBtn) {
+agentClearCooldownsBtn.onclick = () => {
+if (typeof RateLimitManager !== 'undefined') RateLimitManager.clearAllCooldowns();
+renderAgentSettings();
+};
+}
+chatContainer.addEventListener('click', (e) => {
+const link = e.target.closest('a[href^="#open:"]');
+if (!link) return;
+e.preventDefault();
+const rawPath = decodeURIComponent(link.getAttribute('href').slice('#open:'.length));
+if (typeof AgentTools !== 'undefined') {
+AgentTools.executeTool('open_folder', { path: rawPath });
+}
+});
+
 const handleScrollBtn = (direction) => {
 const messages = Array.from(chatContainer.querySelectorAll('.message'));
 if (!messages.length) return;
@@ -1871,6 +2279,8 @@ scrollDownBtn.onclick = () => handleScrollBtn('down');
 async function initializeApp() {
 initModelsAndApi();
 updateAgentOptions();
+updateAgentModeUi();
+updateThinkingLevelUi();
 await initProjects();
 setProjectsPanelClosed(localStorage.getItem('projects_panel_closed') === 'true');
 try {
@@ -1882,6 +2292,73 @@ if (lastChatId) await restoreChat(lastChatId); else startNewChat();
 } catch (err) { startNewChat(); }
 updateHeaderButtonHighlights(); adjustInputHeight();
 }
+const copyWibecoderBtn = document.getElementById('copyWibecoderBtn');
+if (copyWibecoderBtn) {
+copyWibecoderBtn.onclick = async () => {
+const origTitle = copyWibecoderBtn.title;
+copyWibecoderBtn.disabled = true;
+copyWibecoderBtn.style.opacity = '0.6';
+try {
+let files = [];
+let sourceLabel = '';
+if (typeof AgentTools !== 'undefined' && AgentTools.isBridgeConnected()) {
+const res = await AgentTools.executeTool('bundle_wibecoder', {});
+if (res && res.ok && Array.isArray(res.files) && res.files.length) {
+files = res.files.filter(f => !String(f.name || '').replace(/\\/g, '/').startsWith('pc-bridge/'));
+sourceLabel = res.root || 'workspace\\Wibecoder';
+}
+}
+if (!files.length) {
+const fallbackList = [
+'index.html', 'models.js', 'projects.js', 'rate_limiter.js',
+'agent_tools.js', 'context_engine.js', 'agent_runtime.js', 'agent_logger.js',
+'CF_worker.txt', 'session_summary.md'
+];
+const fetched = await Promise.all(fallbackList.map(async (name) => {
+try {
+const r = await fetch(name, { cache: 'no-store' });
+if (!r.ok) return null;
+const content = await r.text();
+return { name, content };
+} catch (e) { return null; }
+}));
+files = fetched.filter(Boolean);
+sourceLabel = 'Wibecoder (origin)';
+}
+if (!files.length) {
+showNotice('Не удалось прочитать файлы Wibecoder.');
+return;
+}
+const bundleText = files.map(f => `${f.name}\n\`\`\`\n${String(f.content || '').replace(/\r?\n$/, '')}\n\`\`\``).join('\n');
+let copied = false;
+try {
+await navigator.clipboard.writeText(bundleText);
+copied = true;
+} catch (e) {
+const ta = document.createElement('textarea');
+ta.value = bundleText;
+ta.style.position = 'fixed';
+ta.style.opacity = '0';
+document.body.appendChild(ta);
+ta.select();
+copied = document.execCommand('copy');
+ta.remove();
+}
+if (copied) {
+showNotice(`Скопировано ${files.length} файлов из ${sourceLabel} (${Math.round(bundleText.length / 1024)} КБ)`);
+} else {
+showNotice('Не удалось скопировать в буфер обмена.');
+}
+} catch (err) {
+showNotice(`Ошибка копирования: ${err?.message || err}`);
+} finally {
+copyWibecoderBtn.disabled = false;
+copyWibecoderBtn.style.opacity = '';
+copyWibecoderBtn.title = origTitle;
+}
+};
+}
+
 initializeApp();
 </script>
 </body>
