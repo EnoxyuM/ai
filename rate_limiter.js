@@ -316,6 +316,61 @@
       if (changed) saveCache(cache);
     },
 
+    getOvhReadyRoute(modelId, preferWorker = false) {
+      const cache = loadCache();
+      const now = Date.now();
+      const order = preferWorker ? ['worker', 'direct'] : ['direct', 'worker'];
+      for (const r of order) {
+        const st = cache.models[`ovh:${r}:${modelId}`];
+        if (!st || !st.cooldownUntil || st.cooldownUntil <= now) return r;
+      }
+      return null;
+    },
+
+    recordOvhRouteError(modelId, route, status, errText, headers) {
+      const cls = classifyError(status, errText, 'ovh', modelId, headers);
+      const cache = loadCache();
+      const now = Date.now();
+      const key = `ovh:${route}:${modelId}`;
+      const prev = cache.models[key] || {};
+      const errCount = (prev.errorCount || 0) + 1;
+      let duration = Math.min(cls.cooldownMs || 35000, 3 * 60 * 1000);
+      if (duration > 0 && errCount > 1) {
+        duration = Math.min(5 * 60 * 1000, Math.round(duration * Math.min(4, Math.pow(1.5, errCount - 1))));
+      }
+      if (duration > 0) {
+        cache.models[key] = {
+          ...prev,
+          cooldownUntil: now + duration,
+          lastErrorAt: now,
+          errorCount: errCount,
+          reason: `[${route}] ${cls.reason}`,
+          kind: cls.kind,
+          scope: 'model'
+        };
+        saveCache(cache);
+      }
+      AgentLogger.error(`${modelId} [ovh:${route}] ${cls.reason}`, { status, cooldownSec: Math.round(duration / 1000) });
+      return cls;
+    },
+
+    recordOvhRouteSuccess(modelId, route) {
+      const cache = loadCache();
+      const key = `ovh:${route}:${modelId}`;
+      let changed = false;
+      if (cache.models[key]?.cooldownUntil) {
+        cache.models[key].cooldownUntil = 0;
+        cache.models[key].errorCount = 0;
+        changed = true;
+      }
+      if (cache.models[modelId]?.cooldownUntil) {
+        cache.models[modelId].cooldownUntil = 0;
+        cache.models[modelId].errorCount = 0;
+        changed = true;
+      }
+      if (changed) saveCache(cache);
+    },
+
     /**
      * Check if a model (or its provider) is currently in cooldown.
      */
@@ -323,6 +378,26 @@
       const spec = getModelSpec(modelId);
       const cache = loadCache();
       const now = Date.now();
+
+      if (spec.api === 'ovh') {
+        const dSt = cache.models[`ovh:direct:${modelId}`];
+        const wSt = cache.models[`ovh:worker:${modelId}`];
+        const dCd = dSt && dSt.cooldownUntil > now ? dSt.cooldownUntil - now : 0;
+        const wCd = wSt && wSt.cooldownUntil > now ? wSt.cooldownUntil - now : 0;
+        if (dCd > 0 && wCd > 0) {
+          const minCd = Math.min(dCd, wCd);
+          return {
+            inCooldown: true,
+            scope: 'model',
+            until: now + minCd,
+            remainingMs: minCd,
+            reason: `Both OVH routes limited (${dSt.reason} / ${wSt.reason})`,
+            lastProbeAt: Math.max(dSt.lastProbeAt || 0, wSt.lastProbeAt || 0),
+            probeResult: null
+          };
+        }
+        return { inCooldown: false, remainingMs: 0 };
+      }
 
       const pState = cache.providers[spec.api];
       if (pState && pState.cooldownUntil && pState.cooldownUntil > now) {

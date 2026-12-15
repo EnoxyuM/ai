@@ -51,13 +51,41 @@
     return kept.join('\n');
   }
 
+  const symbolCache = new Map();
+
+  function fastHash(str) {
+    let h = 2166136261;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36) + ':' + s.length;
+  }
+
   /**
    * Extract structural definitions (functions, classes, constants, exports, imports)
-   * and referenced identifiers from source code without heavy WASM parsers.
+   * and referenced identifiers from source code or accept pre-parsed symbolsMap objects.
    */
-  function extractFileSymbols(path, content) {
+  function extractFileSymbols(path, contentOrSym) {
+    if (contentOrSym && typeof contentOrSym === 'object' && Array.isArray(contentOrSym.defs)) {
+      return {
+        path,
+        defs: contentOrSym.defs,
+        imports: Array.isArray(contentOrSym.imports) ? contentOrSym.imports : [],
+        identifiers: contentOrSym.identifiers instanceof Set
+          ? contentOrSym.identifiers
+          : new Set(Array.isArray(contentOrSym.identifiers) ? contentOrSym.identifiers : []),
+        lineCount: contentOrSym.lineCount || 0
+      };
+    }
+
+    const content = String(contentOrSym || '');
+    const cacheKey = path + '|' + fastHash(content);
+    if (symbolCache.has(cacheKey)) return symbolCache.get(cacheKey);
+
     const ext = (path.split('.').pop() || '').toLowerCase();
-    const lines = String(content || '').split('\n');
+    const lines = content.split('\n');
     const defs = [];
     const imports = [];
     const identifiers = new Set();
@@ -70,7 +98,7 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('#')) continue;
+      if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('#!') || (ext === 'py' && trimmed.startsWith('#'))) continue;
 
       if (['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'mts', 'cts'].includes(ext)) {
         let m;
@@ -97,6 +125,49 @@
           addDef(i + 1, `${m[1]} = ...`, 'const', 2);
         } else if ((m = trimmed.match(/^(?:from\s+([\w.]+)\s+)?import\s+([\w.,\s]+)/))) {
           imports.push(m[1] || m[2]);
+        }
+      } else if (['c', 'h', 'cpp', 'hpp', 'cc', 'cxx', 'cs', 'java'].includes(ext)) {
+        let m;
+        if ((m = trimmed.match(/^#include\s+[<"]([^>"]+)[>"]/))) {
+          imports.push(m[1]);
+        } else if ((m = trimmed.match(/^(?:public\s+|private\s+|protected\s+|internal\s+|abstract\s+|final\s+|static\s+)*(?:class|struct|interface|enum)\s+([A-Za-z_][\w]*)/))) {
+          addDef(i + 1, trimmed.replace(/\{.*$/, '').slice(0, 100), 'class', 4);
+        } else if ((m = trimmed.match(/^(?:(?:public|private|protected|internal|static|virtual|override|inline|async|extern|constexpr)\s+)*(?:[\w:<>*&\s]+)\s+([A-Za-z_~][\w:]*)\s*\(([^)]*)\)\s*(?:const)?\s*(?:\{|;|$)/))) {
+          if (!/^(?:if|for|while|switch|catch|return)\b/.test(m[1])) {
+            addDef(i + 1, `${m[1]}(${m[2].slice(0, 60)})`, 'fn', 3);
+          }
+        }
+      } else if (ext === 'rs') {
+        let m;
+        if ((m = trimmed.match(/^(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z_][\w]*)\s*\(([^)]*)\)/))) {
+          addDef(i + 1, `fn ${m[1]}(${m[2].slice(0, 60)})`, 'fn', 3);
+        } else if ((m = trimmed.match(/^(?:pub\s+)?(?:struct|enum|trait)\s+([A-Za-z_][\w]*)/)) || (m = trimmed.match(/^impl(?:<[^>]+>)?\s+([A-Za-z_][\w:<>\s]*)/))) {
+          addDef(i + 1, trimmed.replace(/\{.*$/, '').slice(0, 100), 'class', 4);
+        } else if ((m = trimmed.match(/^use\s+([^;]+);/))) {
+          imports.push(m[1]);
+        }
+      } else if (ext === 'go') {
+        let m;
+        if ((m = trimmed.match(/^func\s+(?:\([^)]+\)\s+)?([A-Za-z_][\w]*)\s*\(([^)]*)\)/))) {
+          addDef(i + 1, `func ${m[1]}(${m[2].slice(0, 60)})`, 'fn', 3);
+        } else if ((m = trimmed.match(/^type\s+([A-Za-z_][\w]*)\s+(?:struct|interface)/))) {
+          addDef(i + 1, trimmed.replace(/\{.*$/, '').slice(0, 100), 'class', 4);
+        } else if ((m = trimmed.match(/^import\s+"([^"]+)"/))) {
+          imports.push(m[1]);
+        }
+      } else if (ext === 'lua') {
+        let m;
+        if ((m = trimmed.match(/^(?:local\s+)?function\s+([A-Za-z_][\w.:]*)\s*\(([^)]*)\)/))) {
+          addDef(i + 1, `function ${m[1]}(${m[2].slice(0, 60)})`, 'fn', 3);
+        } else if ((m = trimmed.match(/require\s*\(?\s*['"]([^'"]+)['"]/))) {
+          imports.push(m[1]);
+        }
+      } else if (ext === 'php') {
+        let m;
+        if ((m = trimmed.match(/^(?:public|private|protected|static|\s)*function\s+([A-Za-z_][\w]*)\s*\(([^)]*)\)/))) {
+          addDef(i + 1, `function ${m[1]}(${m[2].slice(0, 60)})`, 'fn', 3);
+        } else if ((m = trimmed.match(/^(?:abstract\s+|final\s+)?class\s+([A-Za-z_][\w]*)/))) {
+          addDef(i + 1, `class ${m[1]}`, 'class', 4);
         }
       } else if (ext === 'html' || ext === 'htm') {
         const idMatches = trimmed.matchAll(/id=["']([^"']+)["']/g);
@@ -130,7 +201,10 @@
       }
     }
 
-    return { path, defs, imports, identifiers, lineCount: lines.length };
+    const res = { path, defs, imports, identifiers, lineCount: lines.length };
+    if (symbolCache.size > 6000) symbolCache.clear();
+    symbolCache.set(cacheKey, res);
+    return res;
   }
 
   /**
@@ -143,11 +217,18 @@
     const parsed = entries.map(([path, content]) => extractFileSymbols(path, content));
     const n = parsed.length;
 
-    // Map symbol names -> defining file indices
+    // Map symbol names -> defining file indices & O(1) basename -> file indices
     const symbolOwners = new Map();
+    const pathBasenameMap = new Map();
     parsed.forEach((f, idx) => {
+      const baseName = (f.path.split(/[\\/]/).pop() || '').replace(/\.[^.]+$/, '').toLowerCase();
+      if (baseName) {
+        if (!pathBasenameMap.has(baseName)) pathBasenameMap.set(baseName, []);
+        pathBasenameMap.get(baseName).push(idx);
+      }
       f.defs.forEach(d => {
-        const nameMatch = d.sig.match(/(?:function|class|const|def|interface|type)\s+([A-Za-z_$][\w$]*)/);
+        const nameMatch = d.sig.match(/(?:function|class|const|def|interface|type|struct|enum|fn|func|trait|impl)\s+([A-Za-z_$][\w$]*)/)
+          || d.sig.match(/^([A-Za-z_~][\w]*)\(/);
         if (nameMatch) {
           const sym = nameMatch[1];
           if (!symbolOwners.has(sym)) symbolOwners.set(sym, []);
@@ -156,14 +237,17 @@
       });
     });
 
-    // Build adjacency (outEdges[i] -> Set of target file indices)
+    // Build adjacency (outEdges[i] -> Set of target file indices) in O(N * avg_refs)
     const outEdges = Array.from({ length: n }, () => new Set());
     parsed.forEach((f, i) => {
       f.imports.forEach(imp => {
-        const base = imp.split('/').pop().replace(/\.[^.]+$/, '').toLowerCase();
-        parsed.forEach((other, j) => {
-          if (i !== j && other.path.toLowerCase().includes(base)) outEdges[i].add(j);
-        });
+        const base = String(imp).split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toLowerCase();
+        const targets = pathBasenameMap.get(base);
+        if (targets) {
+          for (const j of targets) {
+            if (i !== j) outEdges[i].add(j);
+          }
+        }
       });
       f.identifiers.forEach(id => {
         const owners = symbolOwners.get(id);
@@ -244,10 +328,22 @@
     return truncateToTokenBudget(best, tokenBudget);
   }
 
+  const compactionCache = new Map();
+
+  function buildStructuralFallbackSummary(older, summaryBudget) {
+    const bullets = older.map((m, idx) => {
+      const raw = m.parts.map(p => p.text || (p.inlineData ? '[image]' : '')).join(' ').replace(/\s+/g, ' ').trim();
+      const paths = Array.from(new Set(raw.match(/(?:[\w.-]+[\\/])+[\w.-]+\.\w+/g) || [])).slice(0, 6);
+      const hasErr = /error|exception|failed|403|404|500|syntaxerror|typeerror/i.test(raw);
+      const limit = (idx === 0 || hasErr) ? 550 : 280;
+      const snippet = raw.length > limit ? raw.slice(0, limit) + '...' : raw;
+      return `- [${m.role}${hasErr ? ' ERR' : ''}] ${snippet}${paths.length ? ` (files: ${paths.join(', ')})` : ''}`;
+    });
+    return truncateToTokenBudget(`[Anchored Context Checkpoint (${older.length} compacted turns)]\n` + bullets.join('\n'), summaryBudget);
+  }
+
   /**
-   * Compress conversation history into a token-budgeted window:
-   * - Recent turns kept intact (with oversized tool outputs elided)
-   * - Older turns compacted into a concise summary block
+   * Compress conversation history into a token-budgeted window (sync fallback).
    */
   function compressHistory(messages, historyTokenBudget) {
     if (!Array.isArray(messages) || !messages.length) return [];
@@ -264,9 +360,8 @@
     const totalTok = clean.reduce((acc, m) => acc + estimateTokens(m.parts.map(p => p.text || '').join('\n')), 0);
     if (totalTok <= historyTokenBudget) return clean;
 
-    // Keep last N turns that fit in 75% of budget, summarize older turns into 25%
     const recentBudget = Math.floor(historyTokenBudget * 0.75);
-    const summaryBudget = Math.max(250, historyTokenBudget - recentBudget);
+    const summaryBudget = Math.max(350, historyTokenBudget - recentBudget);
     const kept = [];
     let used = 0;
     let splitIdx = clean.length;
@@ -281,13 +376,97 @@
 
     if (splitIdx > 0) {
       const older = clean.slice(0, splitIdx);
-      const bullets = older.map(m => {
-        const txt = m.parts.map(p => p.text || (p.inlineData ? '[image]' : '')).join(' ').replace(/\s+/g, ' ').trim();
-        return `- ${m.role}: ${txt.slice(0, 180)}${txt.length > 180 ? '...' : ''}`;
-      });
-      const summaryText = truncateToTokenBudget(`[Compacted Earlier Context (${older.length} turns)]\n` + bullets.join('\n'), summaryBudget);
+      const summaryText = buildStructuralFallbackSummary(older, summaryBudget);
       kept.unshift({ role: 'user', parts: [{ text: summaryText }] });
     }
+    return kept;
+  }
+
+  /**
+   * 2026 Anchored Iterative LLM Context Compaction:
+   * - Preserves original goal, constraints, exact file paths/symbols, completed edits, errors, and next steps.
+   * - Caches checkpoint per sessionKey and incrementally updates only newly evicted turns.
+   */
+  async function compressHistoryAsync(messages, historyTokenBudget, options = {}) {
+    if (!Array.isArray(messages) || !messages.length) return [];
+    const clean = messages.map(m => {
+      const parts = Array.isArray(m.parts) ? m.parts.map(p => {
+        if (p && typeof p.text === 'string') {
+          return { text: truncateToTokenBudget(p.text, Math.max(400, Math.floor(historyTokenBudget * 0.35))) };
+        }
+        return p;
+      }) : [];
+      return { role: m.role, parts };
+    });
+
+    const totalTok = clean.reduce((acc, m) => acc + estimateTokens(m.parts.map(p => p.text || '').join('\n')), 0);
+    if (totalTok <= historyTokenBudget) return clean;
+
+    const recentBudget = Math.floor(historyTokenBudget * 0.72);
+    const summaryBudget = Math.max(450, historyTokenBudget - recentBudget);
+    const kept = [];
+    let used = 0;
+    let splitIdx = clean.length;
+
+    for (let i = clean.length - 1; i >= 0; i--) {
+      const t = estimateTokens(clean[i].parts.map(p => p.text || '').join('\n'));
+      if (used + t > recentBudget && kept.length >= 2) break;
+      kept.unshift(clean[i]);
+      used += t;
+      splitIdx = i;
+    }
+
+    if (splitIdx <= 0) return kept;
+
+    const older = clean.slice(0, splitIdx);
+    const sessionKey = String(options.sessionKey || 'default');
+    const cached = compactionCache.get(sessionKey);
+
+    // Reuse cached anchored checkpoint if no new turns were evicted
+    if (cached && cached.splitIdx === splitIdx && cached.summary) {
+      kept.unshift({ role: 'user', parts: [{ text: truncateToTokenBudget(cached.summary, summaryBudget) }] });
+      return kept;
+    }
+
+    const summarizerFn = typeof options.summarizerFn === 'function' ? options.summarizerFn : null;
+    let summaryText = '';
+
+    if (summarizerFn) {
+      try {
+        const deltaStart = (cached && cached.splitIdx > 0 && cached.splitIdx < splitIdx) ? cached.splitIdx : 0;
+        const deltaTurns = older.slice(deltaStart).map((m, idx) => {
+          const txt = m.parts.map(p => p.text || (p.inlineData ? '[image]' : '')).join('\n');
+          return `--- Turn ${deltaStart + idx + 1} (${m.role}) ---\n${truncateToTokenBudget(txt, 900)}`;
+        }).join('\n\n');
+
+        const compactPrompt = [
+          'You are maintaining an Anchored Context Checkpoint for an autonomous coding agent.',
+          'Produce a concise, high-signal Markdown checkpoint preserving ALL exact file paths, function/class names, line numbers, user constraints, completed edits, unresolved errors, and next steps.',
+          'Use these exact sections:',
+          '## Goal & Constraints',
+          '## Modified / Inspected Files & Symbols',
+          '## Completed Steps',
+          '## Errors & Decisions',
+          '## Next Immediate Action',
+          cached && cached.summary && deltaStart > 0
+            ? `\n[Previous Checkpoint (turns 1..${deltaStart})]\n${cached.summary}\n\n[Newly Evicted Turns (${deltaStart + 1}..${splitIdx})]\n${truncateToTokenBudget(deltaTurns, 6000)}`
+            : `\n[Conversation Turns (1..${splitIdx})]\n${truncateToTokenBudget(deltaTurns, 8000)}`
+        ].join('\n');
+
+        const llmOut = await summarizerFn(compactPrompt);
+        if (llmOut && String(llmOut).trim().length > 40) {
+          summaryText = `[Anchored Context Checkpoint (turns 1..${splitIdx})]\n${String(llmOut).trim()}`;
+        }
+      } catch (e) {}
+    }
+
+    if (!summaryText) {
+      summaryText = buildStructuralFallbackSummary(older, summaryBudget);
+    }
+
+    if (compactionCache.size > 50) compactionCache.clear();
+    compactionCache.set(sessionKey, { splitIdx, summary: summaryText });
+    kept.unshift({ role: 'user', parts: [{ text: truncateToTokenBudget(summaryText, summaryBudget) }] });
     return kept;
   }
 
@@ -337,6 +516,7 @@
     extractFileSymbols,
     buildRepoMap,
     compressHistory,
+    compressHistoryAsync,
     getTokenBudgets,
     getWorkspaceFilesSnapshot
   };

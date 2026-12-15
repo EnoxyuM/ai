@@ -67,11 +67,22 @@
   }
 
   function isAgentModeEnabled() {
-    return localStorage.getItem(AGENT_MODE_KEY) === 'true';
+    try {
+      let tabVal = sessionStorage.getItem(AGENT_MODE_KEY);
+      if (tabVal === null) {
+        tabVal = localStorage.getItem(AGENT_MODE_KEY) === 'true' ? 'true' : 'false';
+        sessionStorage.setItem(AGENT_MODE_KEY, tabVal);
+      }
+      return tabVal === 'true';
+    } catch (e) {
+      return false;
+    }
   }
 
   function setAgentModeEnabled(enabled) {
-    localStorage.setItem(AGENT_MODE_KEY, enabled ? 'true' : 'false');
+    const val = enabled ? 'true' : 'false';
+    try { sessionStorage.setItem(AGENT_MODE_KEY, val); } catch (e) {}
+    try { localStorage.setItem(AGENT_MODE_KEY, val); } catch (e) {}
   }
 
   function getAgentSelectedModels() {
@@ -190,8 +201,8 @@
     return { ready, cooled };
   }
 
-  function getEndpointForApi(apiType) {
-    const ovhDirect = apiType === 'ovh' && !ovhViaWorker;
+  function getEndpointForApi(apiType, forceOvhRoute = null) {
+    const ovhDirect = apiType === 'ovh' && (forceOvhRoute ? forceOvhRoute === 'direct' : !ovhViaWorker);
     if (ovhDirect) return { url: OVH_DIRECT_URL, ovhDirect: true };
     if (useNetlifyProxy && (apiType === 'grok' || apiType === 'openrouter')) return { url: NETLIFY_URL, ovhDirect: false };
     return { url: WORKER_URL, ovhDirect: false };
@@ -233,11 +244,11 @@
   /**
    * Single LLM turn invocation (handles both standard SSE models and Antigravity).
    */
-  async function callModelOnce({ modelId, apiObj, contents, systemPrompt, useSearch, signal, onAnswerDelta, onThoughtDelta }) {
+  async function callModelOnce({ modelId, apiObj, contents, systemPrompt, useSearch, signal, onAnswerDelta, onThoughtDelta, forceOvhRoute = null }) {
     const entry = AVAILABLE_MODELS.find(m => m.id === modelId);
     const apiType = apiObj.type || 'gemini';
     const isAntigravity = !!entry?.agent;
-    const { url, ovhDirect } = getEndpointForApi(apiType);
+    const { url, ovhDirect } = getEndpointForApi(apiType, forceOvhRoute);
 
     RateLimitManager.recordRequest(modelId);
 
@@ -389,13 +400,25 @@
     const needsVision = Array.isArray(attachedImages) && attachedImages.length > 0;
     const workspaceFiles = Object.assign({}, ContextEngine.getWorkspaceFilesSnapshot());
     const fileReadCache = new Map();
+    const rawFilesCache = {};
     let workspaceListSummary = '';
     let preloadedFilesBlock = '';
+    let projectRulesBlock = '';
 
-    // Zero-cost pre-flight workspace discovery (saves Step 1 list_dir + redundant read_file calls)
+    // Zero-cost pre-flight workspace discovery (saves Step 1 list_dir + populates full Repo Map)
     if (AgentTools.isBridgeConnected()) {
       try {
-        const dirRes = await AgentTools.executeTool('list_dir', { path: '.', maxDepth: 2 }, { attachedImages });
+        const [dirRes, scanRes] = await Promise.all([
+          AgentTools.executeTool('list_dir', { path: '.', maxDepth: 2 }, { attachedImages }),
+          AgentTools.executeTool('scan_workspace_code', { path: '.' }, { attachedImages }).catch(() => null)
+        ]);
+        if (scanRes && scanRes.ok) {
+          if (scanRes.symbolsMap && typeof scanRes.symbolsMap === 'object') {
+            Object.assign(workspaceFiles, scanRes.symbolsMap);
+          } else if (scanRes.files && typeof scanRes.files === 'object') {
+            Object.assign(workspaceFiles, scanRes.files);
+          }
+        }
         if (dirRes && dirRes.ok && Array.isArray(dirRes.entries) && dirRes.entries.length) {
           const listing = dirRes.entries.slice(0, 60).map(e => `${e.type === 'dir' ? '[dir] ' : ''}${e.name}${e.size ? ` (${e.size}B)` : ''}`);
           workspaceListSummary = `[PC Workspace Files (already listed — do NOT call list_dir ".")]\n${listing.join('\n')}`;
@@ -408,6 +431,14 @@
           const preloadedBlocks = [];
           for (const f of toPreload) {
             if (totalPreloadBytes + f.size > 110000) break;
+            if (typeof workspaceFiles[f.name] === 'string') {
+              const content = workspaceFiles[f.name];
+              const lineCount = content.split('\n').length;
+              totalPreloadBytes += f.size;
+              fileReadCache.set(f.name, { ok: true, path: f.name, totalLines: lineCount, startLine: 1, endLine: lineCount, content });
+              preloadedBlocks.push(`=== ${f.name} (${lineCount}L) ===\n${content}`);
+              continue;
+            }
             const rf = await AgentTools.executeTool('read_file', { path: f.name }, { attachedImages });
             if (rf && rf.ok && typeof rf.content === 'string') {
               totalPreloadBytes += f.size;
@@ -418,6 +449,22 @@
           }
           if (preloadedBlocks.length) {
             preloadedFilesBlock = `[Pre-loaded Workspace Files (full content — do NOT call read_file on these unless modified)]\n${preloadedBlocks.join('\n\n')}`;
+          }
+
+          // Auto-load project instruction files (AGENTS.md, CLAUDE.md, .cursorrules) so they survive compaction
+          const ruleCandidates = ['AGENTS.md', 'CLAUDE.md', '.cursorrules', '.github/copilot-instructions.md'];
+          const foundRules = dirRes.entries.filter(e => e.type === 'file' && ruleCandidates.some(rc => e.name.toLowerCase() === rc.toLowerCase()));
+          const ruleTexts = [];
+          for (const rfEnt of foundRules.slice(0, 3)) {
+            if (rfEnt.size > 0 && rfEnt.size <= 32000) {
+              const rFile = await AgentTools.executeTool('read_file', { path: rfEnt.name }, { attachedImages }).catch(() => null);
+              if (rFile && rFile.ok && typeof rFile.content === 'string' && rFile.content.trim()) {
+                ruleTexts.push(`=== ${rfEnt.name} ===\n${rFile.content.trim()}`);
+              }
+            }
+          }
+          if (ruleTexts.length) {
+            projectRulesBlock = `[Project Instructions (auto-loaded — follow strictly)]\n${ruleTexts.join('\n\n')}`;
           }
         }
       } catch (e) {}
@@ -439,13 +486,50 @@
       onThought && onThought(accumulatedThought);
     };
 
-    // Task Complexity Classifier via Gemini Flash Lite (500 RPD, ~0.4s)
+    // Task Complexity Classifier: 1) Gemini Decision 1 (~150ms, 0 output tokens, 10K RPD), 2) Flash Lite fallback
     let taskComplexity = 'hard';
     let needsLongOutput = false;
+    const decisionApiObj = (typeof savedApis !== 'undefined' && Array.isArray(savedApis))
+      ? savedApis.find(a => (a.type || 'gemini') === 'gemini' && hasUsableApi(a))
+      : null;
+
+    let triaged = false;
+    if (decisionApiObj && typeof RagEngine !== 'undefined' && typeof RagEngine.evaluateDecisions === 'function' && String(userPrompt || '').length < 4000) {
+      try {
+        const dRes = await RagEngine.evaluateDecisions({
+          apiKey: decisionApiObj.key,
+          inputText: `User Request:\n${String(userPrompt || '').slice(0, 1200)}\nWorkspace files: ${Object.keys(workspaceFiles).length}`,
+          questions: {
+            isHard: {
+              type: 'noul',
+              instructions: 'Is this a complex multi-file, architectural, debugging, or full-app task rather than a simple question or tiny edit?'
+            },
+            longOutput: {
+              type: 'noul',
+              instructions: 'Does this task require generating a long code or text output (>150 lines)?'
+            }
+          },
+          signal
+        });
+        const ans = dRes?.answers || dRes?.decisions || dRes?.results || dRes;
+        if (ans && ans.isHard) {
+          const pHard = ans.isHard.noul ?? ans.isHard.yesProbability ?? ans.isHard.probability ?? 0.5;
+          taskComplexity = pHard >= 0.5 ? 'hard' : 'light';
+          if (ans.longOutput) {
+            const pLong = ans.longOutput.noul ?? ans.longOutput.yesProbability ?? ans.longOutput.probability ?? 0.2;
+            needsLongOutput = pLong >= 0.5;
+          }
+          triaged = true;
+        }
+      } catch (e) {
+        console.warn('[Decisions API fallback]', e?.message || e);
+      }
+    }
+
     const liteId = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'].find(id =>
       selectedIds.includes(id) && findUsableApiForModel(id) && !RateLimitManager.getCooldownState(id).inCooldown
     );
-    if (liteId && String(userPrompt || '').length < 1800) {
+    if (!triaged && liteId && String(userPrompt || '').length < 1800) {
       try {
         const liteApi = findUsableApiForModel(liteId);
         const triagePrompt = `Classify this user request for an AI coding agent.\nRequest: "${String(userPrompt || '').slice(0, 600)}"\nWorkspace files: ${Object.keys(workspaceFiles).length}\nReply ONLY JSON: {"complexity":"light"|"hard","longOutput":true|false}\n"light" = simple question, small edit, explanation, quick script (<100 lines). "hard" = full app/game/multi-file feature/architecture/debugging.`;
@@ -532,7 +616,30 @@
 
         const baseHistory = (chat?.messages || []).map(m => ({ role: m.role, parts: m.parts }));
         const combined = baseHistory.concat(scratchpadMessages);
-        const compressedContents = ContextEngine.compressHistory(combined, budgets.historyBudget);
+        const sessionKey = (chat && chat.id) ? String(chat.id) : String(userPrompt || '').slice(0, 48);
+        const summarizerFn = async (compactPrompt) => {
+          const compactorId = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', candidate.id].find(id =>
+            id !== 'antigravity' &&
+            selectedIds.includes(id) &&
+            findUsableApiForModel(id) &&
+            !RateLimitManager.getCooldownState(id).inCooldown
+          );
+          if (!compactorId) return '';
+          const compApi = findUsableApiForModel(compactorId);
+          const compRes = await callModelOnce({
+            modelId: compactorId,
+            apiObj: compApi,
+            contents: [{ role: 'user', parts: [{ text: compactPrompt }] }],
+            systemPrompt: 'You are a precise technical context compactor. Output concise Markdown only.',
+            useSearch: false,
+            signal
+          });
+          return compRes?.text || '';
+        };
+        const compressedContents = await ContextEngine.compressHistoryAsync(combined, budgets.historyBudget, {
+          summarizerFn,
+          sessionKey
+        });
 
         onStatus && onStatus(`Step ${step + 1} · ${usedModelName}`);
 
@@ -661,6 +768,9 @@
           }
           res = await AgentTools.executeTool(tc.name, tc.arguments, {
             attachedImages,
+            workspaceFiles,
+            rawFilesCache,
+            signal,
             geminiApiKey: gemApiObj?.key || '',
             groqApiKey: groqApiObj?.key ? String(groqApiObj.key).trim() : '',
             openrouterApiKey: openrouterApiObj?.key ? String(openrouterApiObj.key).trim() : '',
@@ -671,10 +781,32 @@
           if (tc.name === 'read_file' && res?.ok && tcPath && !tc.arguments?.startLine && !tc.arguments?.endLine) {
             fileReadCache.set(tcPath, res);
             workspaceFiles[tcPath] = res.content;
+            rawFilesCache[tcPath] = res.content;
           } else if ((tc.name === 'write_file' || tc.name === 'edit_file' || tc.name === 'delete_path') && res?.ok && tcPath) {
             fileReadCache.delete(tcPath);
+            delete rawFilesCache[tcPath];
             if (tc.name === 'write_file' && typeof tc.arguments?.content === 'string') {
               workspaceFiles[tcPath] = tc.arguments.content;
+              rawFilesCache[tcPath] = tc.arguments.content;
+            } else if (tc.name === 'edit_file') {
+              if (typeof res.content === 'string') {
+                workspaceFiles[tcPath] = res.content;
+                rawFilesCache[tcPath] = res.content;
+              } else if (typeof workspaceFiles[tcPath] === 'string' && typeof tc.arguments?.oldText === 'string' && typeof tc.arguments?.newText === 'string') {
+                workspaceFiles[tcPath] = workspaceFiles[tcPath].replace(tc.arguments.oldText, tc.arguments.newText);
+                rawFilesCache[tcPath] = workspaceFiles[tcPath];
+              }
+            } else if (tc.name === 'delete_path') {
+              const norm = tcPath.replace(/\\/g, '/').replace(/\/+$/, '');
+              delete workspaceFiles[tcPath];
+              delete workspaceFiles[norm];
+              delete rawFilesCache[norm];
+              for (const k of Object.keys(workspaceFiles)) {
+                if (k.replace(/\\/g, '/').startsWith(`${norm}/`)) {
+                  delete workspaceFiles[k];
+                  fileReadCache.delete(k);
+                }
+              }
             }
           }
         }
@@ -711,9 +843,20 @@
         resultsText.push(`<tool_result name="${tc.name}">\n${resJson}\n</tool_result>`);
       }
 
+      const stepSig = toolCalls.map(tc => `${tc.name}:${JSON.stringify(tc.arguments || {})}`).join('|');
+      const prev2 = scratchpadMessages._recentToolSigs || (scratchpadMessages._recentToolSigs = []);
+      prev2.push(stepSig);
+      if (prev2.length > 4) prev2.shift();
+      let doomNote = '';
+      if (prev2.length >= 3 && prev2[prev2.length - 1] === prev2[prev2.length - 2] && prev2[prev2.length - 2] === prev2[prev2.length - 3]) {
+        doomNote = `\n\n[SYSTEM DOOM-LOOP INTERVENTION] You have repeated the exact same tool call(s) 3 times in a row without progress. STOP repeating them. Re-read the target file with read_file, inspect the exact error, or switch to a different approach (e.g. write_file or execute_command).`;
+        scratchpadMessages._recentToolSigs = [];
+        emitThought(`\n*⚠ Doom-loop detected — forcing strategy change*\n\n`);
+      }
+
       scratchpadMessages.push({
         role: 'user',
-        parts: [{ text: `${resultsText.join('\n')}\n\n[Continue solving the user's request: "${userPrompt.slice(0, 300)}"]` }]
+        parts: [{ text: `${resultsText.join('\n')}${doomNote}\n\n[Continue solving the user's request: "${userPrompt.slice(0, 300)}"]` }]
       });
     }
 

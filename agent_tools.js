@@ -39,6 +39,11 @@
       parameters: { path: 'string (required)', query: 'string (required)', glob: 'string (optional)' }
     },
     {
+      name: 'semantic_search',
+      description: 'Semantic code search (RAG via gemini-embedding-2) across the repository by meaning/intent when exact symbol names are unknown.',
+      parameters: { query: 'string (required, natural language or code concept)', topK: 'number (optional, default 8)' }
+    },
+    {
       name: 'execute_command',
       description: 'Execute a shell command or code snippet on the PC and return stdout/stderr/exitCode.',
       parameters: { command: 'string (required)', cwd: 'string (optional)', timeoutMs: 'number (optional)' }
@@ -79,12 +84,13 @@
     }).join('\n');
 
     return [
-      '## Available Tools',
-      'To invoke a tool, output ONLY <tool_call> blocks with valid JSON (do NOT write a guessed answer alongside <tool_call>):',
+      '## Available Tools & Execution Rules',
+      'To invoke tools, output <tool_call> blocks with valid JSON:',
       '<tool_call>{"name": "tool_name", "arguments": { ... }}</tool_call>',
-      'For independent calls (e.g. multiple files or searches), you may output multiple <tool_call> blocks in one turn; dependent calls must wait for <tool_result>.',
-      'Wait for <tool_result> before answering. Always trust fresh <tool_result> facts over your training cutoff.',
-      'If a tool returns `"stub": true` or `"bridgeRequired": true`, do NOT retry PC tools — fulfill the user\'s request directly using your own knowledge and code output.',
+      '- Parallelism: If multiple tool calls are independent, invoke them in parallel in a single turn to reduce latency.',
+      '- Dependencies: Do NOT guess or fabricate search findings or file contents. If a write_file/edit_file call depends on the output of web_search, web_fetch, read_file, or semantic_search, run ONLY the information-gathering tools first, wait for <tool_result>, and write/edit in the next turn.',
+      '- Grounding & Honesty: Never claim a file was written, an error was fixed, or facts were found before receiving a successful <tool_result>. When calling tools, do not write a premature final summary alongside <tool_call>.',
+      '- If a tool returns `"stub": true` or `"bridgeRequired": true`, do NOT retry PC tools — fulfill the user\'s request directly using your own knowledge and code output.',
       specs
     ].join('\n');
   }
@@ -172,9 +178,18 @@
         arguments: (fnArgs && typeof fnArgs === 'object') ? fnArgs : {}
       };
     }
-    const name = typeof parsed.name === 'string' ? parsed.name.trim()
+    let name = typeof parsed.name === 'string' ? parsed.name.trim()
       : (typeof parsed.tool === 'string' ? parsed.tool.trim() : '');
-    if (!name) return null;
+    if (!name) {
+      const known = new Set(TOOL_DEFINITIONS.map(t => t.name));
+      known.add('web_extractor');
+      const keys = Object.keys(parsed);
+      const matchedKey = keys.find(k => known.has(k) && parsed[k] && typeof parsed[k] === 'object' && !Array.isArray(parsed[k]));
+      if (matchedKey) {
+        return { name: matchedKey, arguments: parsed[matchedKey] };
+      }
+      return null;
+    }
 
     let args = parsed.arguments ?? parsed.args ?? parsed.parameters;
     if (typeof args === 'string') args = tryParseJson(args);
@@ -750,6 +765,46 @@
       }
       const cfRes = await invokeWorkerWeb('webFetch', args);
       if (cfRes && cfRes.ok) return { ...cfRes, via: 'cf_worker' };
+    } else if (toolName === 'semantic_search') {
+      if (!global.RagEngine || typeof global.RagEngine.semanticSearch !== 'function') {
+        return { ok: false, error: 'RagEngine is not loaded.' };
+      }
+      const query = String(args.query || '').trim();
+      if (!query) return { ok: false, error: 'semantic_search requires a non-empty query.' };
+      const rawMap = {};
+      const ws = context.workspaceFiles || {};
+      const needPaths = [];
+      for (const [p, val] of Object.entries(ws)) {
+        if (typeof val === 'string') rawMap[p] = val;
+        else if (val && typeof val === 'object') needPaths.push(p);
+      }
+      // Fallback to active project snapshot if workspaceFiles is empty
+      if (!Object.keys(rawMap).length && !needPaths.length && global.ContextEngine) {
+        Object.assign(rawMap, global.ContextEngine.getWorkspaceFilesSnapshot());
+      }
+      // Batch-load raw contents from PC Bridge if needed (150 files per batch, up to 600 files)
+      if (needPaths.length && isBridgeConnected()) {
+        const cache = context.rawFilesCache || (context.rawFilesCache = {});
+        const missing = [];
+        for (const p of needPaths) {
+          if (typeof cache[p] === 'string') rawMap[p] = cache[p];
+          else missing.push(p);
+        }
+        for (let i = 0; i < missing.length; i += 150) {
+          if (context.signal?.aborted) break;
+          const batchRes = await invokeBridgeDirect('read_files_batch', { paths: missing.slice(i, i + 150) }, context);
+          if (batchRes && batchRes.ok && batchRes.files) {
+            for (const [fp, fc] of Object.entries(batchRes.files)) {
+              cache[fp] = fc;
+              rawMap[fp] = fc;
+            }
+          }
+        }
+      }
+      return await global.RagEngine.semanticSearch(query, rawMap, context.geminiApiKey || '', {
+        topK: Number(args.topK) || 8,
+        signal: context.signal
+      });
     }
 
     // 1. If the PC Bridge extension is installed & connected, delegate directly
