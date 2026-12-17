@@ -44,8 +44,13 @@
       parameters: { query: 'string (required, natural language or code concept)', topK: 'number (optional, default 8)' }
     },
     {
+      name: 'explore_codebase',
+      description: 'Delegate multi-file read-only exploration to a fast isolated subagent (keeps main context clean and returns a concise factual report with exact file paths & line numbers).',
+      parameters: { goal: 'string (required, what to investigate across the codebase)', paths: 'string[] (optional starting paths)' }
+    },
+    {
       name: 'execute_command',
-      description: 'Execute a shell command or code snippet on the PC and return stdout/stderr/exitCode.',
+      description: 'Execute a shell command on Windows 10 (cmd.exe; UTF-8). Do NOT use Linux-only commands like grep/ls/cat/head — use PowerShell (powershell -Command "..."), findstr/dir, or built-in search_files/list_dir/read_file.',
       parameters: { command: 'string (required)', cwd: 'string (optional)', timeoutMs: 'number (optional)' }
     },
     {
@@ -205,6 +210,66 @@
     return { name, arguments: args };
   }
 
+  function parseParenToolCall(raw) {
+    const cleaned = String(raw || '')
+      .replace(/<\/(?:arg_value|arg_key|tool_call|invoke|call)>/gi, '')
+      .trim();
+    const m = cleaned.match(/^([a-zA-Z0-9_]+)\s*\(([\s\S]*)\)\s*$/);
+    if (!m) return null;
+    const name = m[1].trim();
+    const body = m[2].trim();
+    if (!body) return { name, arguments: {} };
+    if (body.startsWith('{')) {
+      const obj = tryParseJson(body);
+      if (obj && typeof obj === 'object') return { name, arguments: obj };
+    }
+    // Split top-level key: value or key=value pairs respecting quotes and brackets
+    const args = {};
+    let i = 0;
+    const len = body.length;
+    while (i < len) {
+      while (i < len && /[\s,]/.test(body[i])) i++;
+      if (i >= len) break;
+      const keyStart = i;
+      while (i < len && /[a-zA-Z0-9_]/.test(body[i])) i++;
+      const key = body.slice(keyStart, i).trim();
+      while (i < len && /\s/.test(body[i])) i++;
+      if (!key || (body[i] !== ':' && body[i] !== '=')) break;
+      i++; // skip ':' or '='
+      while (i < len && /\s/.test(body[i])) i++;
+      const valStart = i;
+      let depth = 0, inStr = false, quoteChar = '', esc = false;
+      while (i < len) {
+        const ch = body[i];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (ch === '\\') esc = true;
+          else if (ch === quoteChar) inStr = false;
+        } else {
+          if (ch === '"' || ch === "'") { inStr = true; quoteChar = ch; }
+          else if (ch === '[' || ch === '{' || ch === '(') depth++;
+          else if (ch === ']' || ch === '}' || ch === ')') { if (depth > 0) depth--; }
+          else if (ch === ',' && depth === 0) break;
+        }
+        i++;
+      }
+      const rawVal = body.slice(valStart, i).trim();
+      let parsedVal = rawVal;
+      if ((rawVal.startsWith('[') && rawVal.endsWith(']')) || (rawVal.startsWith('{') && rawVal.endsWith('}'))) {
+        const j = tryParseJson(rawVal);
+        if (j !== null) parsedVal = j;
+      } else if ((rawVal.startsWith('"') && rawVal.endsWith('"')) || (rawVal.startsWith("'") && rawVal.endsWith("'"))) {
+        const j = tryParseJson(rawVal.startsWith("'") ? `"${rawVal.slice(1, -1).replace(/"/g, '\\"')}"` : rawVal);
+        parsedVal = j !== null ? j : rawVal.slice(1, -1);
+      } else if (rawVal === 'true') parsedVal = true;
+      else if (rawVal === 'false') parsedVal = false;
+      else if (rawVal === 'null') parsedVal = null;
+      else if (/^-?\d+(\.\d+)?$/.test(rawVal)) parsedVal = Number(rawVal);
+      args[key] = parsedVal;
+    }
+    return Object.keys(args).length ? { name, arguments: args } : null;
+  }
+
   /**
    * Parse all <tool_call>...</tool_call> and <function_calls><invoke ...>...</invoke></function_calls> blocks.
    */
@@ -212,8 +277,8 @@
     const calls = [];
     if (!text) return calls;
 
-    // 1. Standard <tool_call>{...}</tool_call> or <tool_call><div><call name="..."><arguments>{...}</arguments></call></div></tool_call>
-    const tcRegex = /<tool_call>\s*([\s\S]*?)(?:<\/tool_call>|$)/gi;
+    // 1. Standard <tool_call>{...}</tool_call>, <tool_call>name(args)</arg_value>, or <tool_call><div><call name="...">...
+    const tcRegex = /<tool_call>\s*([\s\S]*?)(?:<\/tool_call>|<\/arg_value>|$)/gi;
     let match;
     while ((match = tcRegex.exec(text)) !== null) {
       const inner = String(match[1] || '').replace(/<\/?div[^>]*>/gi, '').trim();
@@ -232,8 +297,32 @@
         }
         continue;
       }
+      if (/<function\s*=\s*[^>]+>/i.test(inner)) {
+        const fnRe = /<function\s*=\s*["']?([^"'>\s]+)["']?\s*>([\s\S]*?)(?:<\/function>|$)/gi;
+        let fm;
+        while ((fm = fnRe.exec(inner)) !== null) {
+          const fName = fm[1].trim();
+          const args = {};
+          const pRe = /<parameter\s*=\s*["']?([^"'>\s]+)["']?\s*>([\s\S]*?)(?:<\/parameter>|$)/gi;
+          let pm;
+          while ((pm = pRe.exec(fm[2])) !== null) {
+            const pKey = pm[1].trim();
+            const pRaw = pm[2].trim();
+            if ((pRaw.startsWith('[') && pRaw.endsWith(']')) || (pRaw.startsWith('{') && pRaw.endsWith('}'))) {
+              const pv = tryParseJson(pRaw);
+              args[pKey] = pv !== null ? pv : pRaw;
+            } else if (pRaw === 'true') args[pKey] = true;
+            else if (pRaw === 'false') args[pKey] = false;
+            else if (pRaw === 'null') args[pKey] = null;
+            else if (/^-?\d+(\.\d+)?$/.test(pRaw)) args[pKey] = Number(pRaw);
+            else args[pKey] = pRaw;
+          }
+          calls.push({ name: fName, arguments: args });
+        }
+        continue;
+      }
       const parsed = tryParseJson(inner);
-      const extracted = extractToolObject(parsed);
+      const extracted = extractToolObject(parsed) || parseParenToolCall(inner);
       if (extracted) calls.push(extracted);
     }
 
@@ -249,6 +338,31 @@
         if (parsedArgs && typeof parsedArgs === 'object') {
           calls.push({ name: cName, arguments: parsedArgs });
         }
+      }
+    }
+
+    // 1c. Standalone <function=name><parameter=key>val</parameter></function> outside <tool_call>
+    if (!calls.length && /<function\s*=\s*[^>]+>/i.test(text)) {
+      const fnRe = /<function\s*=\s*["']?([^"'>\s]+)["']?\s*>([\s\S]*?)(?:<\/function>|$)/gi;
+      let fm;
+      while ((fm = fnRe.exec(text)) !== null) {
+        const fName = fm[1].trim();
+        const args = {};
+        const pRe = /<parameter\s*=\s*["']?([^"'>\s]+)["']?\s*>([\s\S]*?)(?:<\/parameter>|$)/gi;
+        let pm;
+        while ((pm = pRe.exec(fm[2])) !== null) {
+          const pKey = pm[1].trim();
+          const pRaw = pm[2].trim();
+          if ((pRaw.startsWith('[') && pRaw.endsWith(']')) || (pRaw.startsWith('{') && pRaw.endsWith('}'))) {
+            const pv = tryParseJson(pRaw);
+            args[pKey] = pv !== null ? pv : pRaw;
+          } else if (pRaw === 'true') args[pKey] = true;
+          else if (pRaw === 'false') args[pKey] = false;
+          else if (pRaw === 'null') args[pKey] = null;
+          else if (/^-?\d+(\.\d+)?$/.test(pRaw)) args[pKey] = Number(pRaw);
+          else args[pKey] = pRaw;
+        }
+        calls.push({ name: fName, arguments: args });
       }
     }
 
@@ -310,9 +424,10 @@
 
   function stripToolCalls(text) {
     return String(text || '')
-      .replace(/<tool_call>[\s\S]*?(?:<\/tool_call>|$)/gi, '')
+      .replace(/<tool_call>[\s\S]*?(?:<\/tool_call>|<\/arg_value>|<\/function>|$)/gi, '')
       .replace(/<function_calls>[\s\S]*?(?:<\/function_calls>|$)/gi, '')
-      .replace(/(?:<\/(?:div|tool_call|function_calls)>\s*)+/gi, '')
+      .replace(/<function=[\w-]+>[\s\S]*?(?:<\/function>|$)/gi, '')
+      .replace(/(?:<\/(?:div|tool_call|function_calls|arg_value|arg_key|function|parameter)>\s*)+/gi, '')
       .trim();
   }
 

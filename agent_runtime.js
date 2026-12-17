@@ -7,43 +7,69 @@
   const AGENT_SEARCH_PROVIDERS_KEY = 'agent_search_providers';
   const ALL_SEARCH_PROVIDERS = ['you', 'firecrawl', 'tavily'];
 
-  const DEFAULT_AGENT_MODELS = [
-    // Gemini (separate per-model limits; Antigravity is OFF by default; Gemma 4 is lowest-priority fallback)
+  // Ordered Smart models (decompilation, architecture, complex multi-file tasks)
+  const SMART_MODEL_ORDER = [
     'gemini-4-hydrogen',
+    'DeepSeek-V4.1-Flash-1017',
     'gemini-3.8-flash',
     'gemini-3.6-flash',
     'gemini-3.5-flash',
+    'Qwen3.8-27B',
+    '@cf/qwen/qwen3.8-27b',
+    'qwen/qwen3.8-27b',
+    'glm-4.7-flash',
+    '@cf/zai-org/glm-4.7-flash',
+    'qwen3.6-35b-a3b',
+    'gemini-3-flash-preview',
+    'nvidia/nemotron-3-ultra-550b-a55b:free'
+  ];
+
+  // Ordered Fast/Light models (general tasks, search, simple edits; top-to-bottom)
+  const FAST_MODEL_ORDER = [
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-3-flash-preview',
-    'gemini-2.5-flash',
-    'gemini-robotics-er-2-preview',
-    'gemma-4-31b-it',
-    'gemma-4-26b-a4b-it',
-    // OVHcloud (keyless, separate 2 RPM per model, no daily cap)
-    'DeepSeek-V4.1-Flash-1017',
-    'Qwen3.8-27B',
-    'qwen3.6-35b-a3b',
-    'gemma-4-26b-a4b',
-    'gpt-oss-120b',
-    'gpt-oss-20b',
-    'Mistral-Small-3.2-24B-Instruct-2506',
-    'Meta-Llama-3_3-70B-Instruct',
-    'qwen3-vl-30b-a3b',
-    'Olala-v1.0-mini-7A1B',
-    // Groq (shared 100 RPD / 200K TPD / 8K TPM -> primary model only)
-    'qwen/qwen3.8-27b',
-    // Z.ai (lower priority fallback)
-    'glm-4.7-flash',
     'glm-4.5-flash',
     'glm-4.6v-flash',
-    // OpenRouter (shared 50 RPD -> best coding model only)
+    'nvidia/nemotron-3.5-lightning:free',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
     'nvidia/nemotron-3.5-super-vl:free',
-    // Cloudflare (shared 10,000 neurons/day -> best coding model only)
-    '@cf/qwen/qwen3.8-27b',
-    // Cohere (shared 1000 calls/month -> best coding model only)
-    'north-mini-code-1.0'
+    'openai/gpt-oss-120b',
+    'openai/gpt-oss-20b',
+    '@cf/openai/gpt-oss-120b',
+    '@cf/openai/gpt-oss-20b',
+    'gpt-oss-120b',
+    'gpt-oss-20b',
+    'qwen3-vl-30b-a3b',
+    '@cf/qwen/qwen2.5-coder-32b-instruct',
+    'Mistral-Small-3.2-24B-Instruct-2506',
+    '@cf/mistralai/mistral-small-3.1-24b-instruct',
+    '@cf/google/gemma-4-26b-a4b-it',
+    'gemma-4-26b-a4b',
+    '@cf/meta/llama-4-scout-17b-16e-instruct',
+    '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    'Meta-Llama-3_3-70B-Instruct',
+    'Olala-v1.0-mini-7A1B',
+    'command-a-plus-05-2026',
+    'command-a-reasoning-08-2025',
+    'command-a-vision-07-2025',
+    'command-a-03-2025',
+    'north-mini-code-1.0',
+    'command-r7b-12-2024',
+    'gemini-robotics-er-2-preview',
+    '@cf/aisingapore/gemma-sea-lion-v4-27b-it',
+    '@cf/ibm-granite/granite-4.0-h-micro',
+    '@cf/meta/llama-3.2-3b-instruct',
+    '@cf/mistral/mistral-7b-instruct-v0.2-lora',
+    'gemma-4-31b-it',
+    'gemma-4-26b-a4b-it'
   ];
+
+  // All Smart + Fast models enabled by default (Antigravity remains OFF by default)
+  const DEFAULT_AGENT_MODELS = Array.from(new Set([
+    ...SMART_MODEL_ORDER,
+    ...FAST_MODEL_ORDER,
+    'gemini-2.5-flash'
+  ]));
 
   function formatDurationMMSS(ms) {
     const totalSec = Math.max(0, Math.round(ms / 1000));
@@ -92,7 +118,17 @@
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         const valid = new Set(AVAILABLE_MODELS.map(m => m.id));
-        return parsed.filter(id => valid.has(id));
+        let list = parsed.filter(id => valid.has(id));
+        // One-time v2 migration: merge newly added Fast/Smart models without enabling Antigravity
+        if (!localStorage.getItem('agent_models_schema_v2')) {
+          const existing = new Set(list);
+          for (const id of getDefaultAgentModels()) {
+            if (!existing.has(id)) list.push(id);
+          }
+          localStorage.setItem(AGENT_MODELS_KEY, JSON.stringify(list));
+          localStorage.setItem('agent_models_schema_v2', '1');
+        }
+        return list;
       }
     } catch (e) {}
     return getDefaultAgentModels();
@@ -143,6 +179,9 @@
     return match || null;
   }
 
+  const SMART_RANK_MAP = new Map(SMART_MODEL_ORDER.map((id, idx) => [id, idx]));
+  const FAST_RANK_MAP = new Map(FAST_MODEL_ORDER.map((id, idx) => [id, idx]));
+
   /**
    * Build ordered candidate list strictly from user-checked models in Agent Settings.
    */
@@ -153,18 +192,12 @@
       taskComplexity = 'hard',
       needsLongOutput = false,
       preferModelId = null,
+      estimatedInputTokens = 0,
+      skipModels = null,
       exclude = new Set()
     } = opts;
     const ready = [];
     const cooled = [];
-
-    // Check if any Flash Lite (500 RPD) is currently ready
-    const flashLiteReady = selectedIds.some(id => {
-      if (exclude.has(id)) return false;
-      if (id !== 'gemini-3.5-flash-lite' && id !== 'gemini-3.1-flash-lite') return false;
-      if (!findUsableApiForModel(id)) return false;
-      return !RateLimitManager.getCooldownState(id).inCooldown;
-    });
 
     for (const id of selectedIds) {
       if (exclude.has(id)) continue;
@@ -176,20 +209,57 @@
       const spec = getModelSpec(id);
       const cd = RateLimitManager.getCooldownState(id);
       const headroom = RateLimitManager.getSoftHeadroomScore(id);
+      const proactiveFit = (typeof RateLimitManager.getProactiveFitScore === 'function')
+        ? RateLimitManager.getProactiveFitScore(id, estimatedInputTokens)
+        : 1.0;
 
-      let score = (spec.codingRank || 70) * headroom;
-      if (needsVision && entry.vision) score += 25;
-      if (needsVision && !entry.vision) score -= 40;
+      const smartIdx = SMART_RANK_MAP.get(id);
+      const fastIdx = FAST_RANK_MAP.get(id);
+      const isSkipped = skipModels instanceof Set && skipModels.has(id);
+
+      let score = 0;
+      if (taskComplexity === 'light') {
+        if (fastIdx !== undefined) {
+          score = 50000 - fastIdx * 100;
+        } else if (id === 'gemini-2.5-flash') {
+          score = 20000;
+        } else if (smartIdx !== undefined) {
+          // Reverse order of Smart list when all Fast models are exhausted
+          score = 10000 - (SMART_MODEL_ORDER.length - 1 - smartIdx) * 100;
+        } else if (entry.agent) {
+          score = 15000;
+        } else {
+          score = 5000 + (spec.codingRank || 50);
+        }
+      } else {
+        // Hard tasks: Z.ai opportunistic probe first (when not skipped), then Smart top-to-bottom, then Fast top-to-bottom
+        if (entry.api === 'zai' && !isSkipped) {
+          score = 60000;
+        } else if (smartIdx !== undefined) {
+          score = 50000 - smartIdx * 100;
+        } else if (fastIdx !== undefined) {
+          score = 20000 - fastIdx * 100;
+        } else if (id === 'gemini-2.5-flash') {
+          score = 10000;
+        } else if (entry.agent) {
+          score = 51000;
+        } else {
+          score = 5000 + (spec.codingRank || 50);
+        }
+      }
+
+      // Stepped skip: push temporarily skipped upper models below all non-skipped models
+      if (isSkipped) score -= 500000;
+
+      // Proactive fit & capability adjustments
+      if (proactiveFit < 0.3) score -= 15000;
+      else score += Math.round(headroom * proactiveFit * 20);
+
+      if (needsVision && entry.vision) score += 2500;
+      if (needsVision && !entry.vision) score -= 4000;
       if (needsSearch && entry.search) score += 10;
-
-      // Light tasks: route to Flash Lite / light models to preserve 20 RPD quotas
-      if (taskComplexity === 'light' && spec.isLight) score += 30;
-      // Long output (>16K): prefer models with >= 32K maxOut (e.g. gpt-oss-120b over qwen3.8-27b)
-      if (needsLongOutput && (spec.maxOut || 16384) < 32768) score -= 25;
-      if (preferModelId && id === preferModelId) score += 45;
-
-      // Gemma 4 (slow) only used when Flash Lite limits are exhausted/cooled
-      if (spec.isGemmaFallback && flashLiteReady) score -= 100;
+      if (needsLongOutput && (spec.maxOut || 16384) < 32768) score -= 150;
+      if (preferModelId && id === preferModelId) score += 150000;
 
       const item = { id, entry, apiObj, spec, cd, score };
       if (cd.inCooldown) cooled.push(item);
@@ -250,7 +320,9 @@
     const isAntigravity = !!entry?.agent;
     const { url, ovhDirect } = getEndpointForApi(apiType, forceOvhRoute);
 
-    RateLimitManager.recordRequest(modelId);
+    const estReqTokens = ContextEngine.estimateTokens(systemPrompt) +
+      (Array.isArray(contents) ? contents.reduce((s, m) => s + ContextEngine.estimateTokens((m.parts || []).map(p => p.text || '').join(' ')), 0) : 0);
+    RateLimitManager.recordRequest(modelId, estReqTokens);
 
     const headers = ovhDirect
       ? { 'Content-Type': 'application/json' }
@@ -384,6 +456,120 @@
 
     RateLimitManager.recordSuccess(modelId);
     return { text: ans, thought: tht, finishReason };
+  }
+
+  /**
+   * Isolated Read-Only Explore Subagent (2026 Claude Code / Kilo Orchestrator pattern):
+   * Runs multi-file exploration on a fast/light model in a separate context window
+   * and returns a concise, factual summary with exact paths & line numbers.
+   */
+  async function runExploreSubagent({ goal, paths, selectedIds, workspaceFiles, workspaceListSummary, fileReadCache, rawFilesCache, geminiApiKey, signal, emitThought }) {
+    const READ_ONLY_TOOLS = new Set(['read_file', 'search_files', 'list_dir', 'semantic_search']);
+    const lightOrder = [
+      'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash',
+      'openai/gpt-oss-20b', '@cf/openai/gpt-oss-20b', 'gpt-oss-20b'
+    ];
+    const pool = [...lightOrder, ...selectedIds.filter(id => !lightOrder.includes(id))];
+    const subModelId = pool.find(id => {
+      const ent = AVAILABLE_MODELS.find(m => m.id === id);
+      if (!ent || ent.agent || String(id).startsWith('antigravity')) return false;
+      if (!selectedIds.includes(id)) return false;
+      if (!findUsableApiForModel(id)) return false;
+      return !RateLimitManager.getCooldownState(id).inCooldown;
+    });
+
+    if (!subModelId) {
+      return { ok: false, error: 'No ready fast non-Antigravity model available for explore_codebase subagent.' };
+    }
+
+    const subApi = findUsableApiForModel(subModelId);
+    const budgets = ContextEngine.getTokenBudgets(subModelId);
+    const repoMap = Object.keys(workspaceFiles).length
+      ? ContextEngine.buildRepoMap(workspaceFiles, goal, Math.min(budgets.repoMapBudget, 3000))
+      : '';
+
+    const subSystem = [
+      'You are an isolated read-only Codebase Exploration Subagent.',
+      'Your ONLY job is to investigate the codebase and return a concise, factual Markdown report with EXACT file paths, symbol names, and line numbers.',
+      'You may ONLY call read-only tools: read_file, search_files, list_dir, semantic_search.',
+      'Use parallel <tool_call> blocks for independent reads/searches. Do NOT guess uninspected code.',
+      AgentTools.getToolPromptBlock(),
+      workspaceListSummary,
+      repoMap
+    ].filter(Boolean).join('\n\n');
+
+    const hintPaths = Array.isArray(paths) && paths.length ? `\nSuggested starting paths: ${paths.join(', ')}` : '';
+    const subMessages = [{
+      role: 'user',
+      parts: [{ text: `Exploration Goal: ${goal}${hintPaths}` }]
+    }];
+
+    let summary = '';
+    let stepsUsed = 0;
+    for (let s = 0; s < 6; s++) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      stepsUsed = s + 1;
+      const compressed = ContextEngine.compressHistory(subMessages, Math.min(budgets.historyBudget, 32000));
+      let res;
+      try {
+        res = await callModelOnce({
+          modelId: subModelId,
+          apiObj: subApi,
+          contents: compressed,
+          systemPrompt: subSystem,
+          useSearch: false,
+          signal
+        });
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+        RateLimitManager.recordError(subModelId, err.status || 500, err.errText || err.message, err.headers);
+        return { ok: false, error: `Explore subagent (${subModelId}) failed: ${err.message}` };
+      }
+
+      const raw = res?.text || '';
+      const calls = AgentTools.parseToolCalls(raw);
+      if (!calls.length) {
+        summary = raw;
+        break;
+      }
+
+      subMessages.push({ role: 'model', parts: [{ text: raw }] });
+      const results = [];
+      for (const tc of calls) {
+        if (!READ_ONLY_TOOLS.has(tc.name)) {
+          results.push(`<tool_result name="${tc.name}">{"ok":false,"error":"Subagent is read-only. Only read_file, search_files, list_dir, semantic_search are allowed."}</tool_result>`);
+          continue;
+        }
+        const p = String(tc.arguments?.path || '');
+        emitThought && emitThought(`\n  *↳ [subagent:${subModelId}]* \`${tc.name}\` ${p || tc.arguments?.query || ''}`);
+        let tr;
+        if (tc.name === 'read_file' && p && !tc.arguments?.startLine && !tc.arguments?.endLine && fileReadCache.has(p)) {
+          tr = fileReadCache.get(p);
+        } else {
+          tr = await AgentTools.executeTool(tc.name, tc.arguments, {
+            workspaceFiles,
+            rawFilesCache,
+            signal,
+            geminiApiKey
+          });
+          if (tc.name === 'read_file' && tr?.ok && p && !tc.arguments?.startLine && !tc.arguments?.endLine) {
+            fileReadCache.set(p, tr);
+            workspaceFiles[p] = tr.content;
+            rawFilesCache[p] = tr.content;
+          }
+        }
+        const trJson = ContextEngine.truncateToTokenBudget(JSON.stringify(tr, null, 2), Math.floor(budgets.toolResultBudget / calls.length));
+        results.push(`<tool_result name="${tc.name}">\n${trJson}\n</tool_result>`);
+      }
+      subMessages.push({ role: 'user', parts: [{ text: results.join('\n') }] });
+    }
+
+    return {
+      ok: true,
+      subagentModel: subModelId,
+      stepsUsed,
+      summary: summary || 'Subagent reached step limit without a final summary.'
+    };
   }
 
   /**
@@ -544,16 +730,38 @@
         const m = (triageRes?.text || '').match(/\{[\s\S]*?\}/);
         if (m) {
           const parsed = JSON.parse(m[0]);
-          if (parsed.complexity === 'light' || parsed.complexity === 'hard') taskComplexity = parsed.complexity;
+          if (parsed.complexity === 'light' || parsed.complexity === 'hard') {
+            taskComplexity = parsed.complexity;
+            triaged = true;
+          }
           if (typeof parsed.longOutput === 'boolean') needsLongOutput = parsed.longOutput;
         }
       } catch (e) {}
     }
 
+    if (!triaged) {
+      const pLower = String(userPrompt || '').toLowerCase();
+      const wsCount = Object.keys(workspaceFiles).length;
+      const looksComplex = wsCount > 5 ||
+        String(userPrompt || '').length > 900 ||
+        /\b(decompil|refactor|architect|porting|rewrite|multi[- ]?file|full[- ]?app|debug|декомпил|рефактор|архитектур|пересбор|перепиш|отлад)\b/i.test(pLower);
+      taskComplexity = looksComplex ? 'hard' : 'light';
+    }
+
     let prevStepModelName = '';
     let malformedRetries = 0;
+    const upperSkipState = new Map(); // modelId -> { fails, skipRemaining }
     for (let step = 0; ; step++) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+
+      // Build per-step skip set: if an upper model recovered from cooldown and failed again, skip it 1, 2, 3... subsequent checks
+      const skipInStep = new Set();
+      for (const [mId, st] of upperSkipState.entries()) {
+        if (st.skipRemaining > 0 && !RateLimitManager.getCooldownState(mId).inCooldown) {
+          skipInStep.add(mId);
+          st.skipRemaining -= 1;
+        }
+      }
 
       const triedInStep = new Set();
       let preferModelId = null;
@@ -565,7 +773,7 @@
       while (true) {
         if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
-        const rankOpts = { needsVision, needsSearch: useWebSearch, taskComplexity, needsLongOutput, preferModelId, exclude: triedInStep };
+        const rankOpts = { needsVision, needsSearch: useWebSearch, taskComplexity, needsLongOutput, preferModelId, skipModels: skipInStep, exclude: triedInStep };
         let { ready, cooled } = rankCandidateModels(selectedIds, rankOpts);
 
         // Periodically probe cooled-down models when no ready models remain (or opportunistically)
@@ -604,13 +812,19 @@
           ? ContextEngine.truncateToTokenBudget(preloadedFilesBlock, Math.min(budgets.toolResultBudget, 28000))
           : '';
 
+        const coreAgentPrompt = (typeof global.AGENT_CORE_SYSTEM_PROMPT === 'string' && global.AGENT_CORE_SYSTEM_PROMPT.trim())
+          ? global.AGENT_CORE_SYSTEM_PROMPT.trim()
+          : 'You are an autonomous execution agent with full tool access. Complete tasks end-to-end via tool calls without handing manual steps back to the user.';
+
         const sysParts = [
-          systemPromptBase || 'You are an autonomous coding & problem-solving agent.',
           `Current Date: ${new Date().toISOString().slice(0, 10)}`,
+          projectRulesBlock,
           AgentTools.getToolPromptBlock(),
           workspaceListSummary,
           repoMap,
-          preloadedFitted
+          preloadedFitted,
+          coreAgentPrompt,
+          systemPromptBase ? `## User Custom System Instructions\n${systemPromptBase}` : ''
         ].filter(Boolean);
         const fullSystemPrompt = sysParts.join('\n\n');
 
@@ -618,12 +832,14 @@
         const combined = baseHistory.concat(scratchpadMessages);
         const sessionKey = (chat && chat.id) ? String(chat.id) : String(userPrompt || '').slice(0, 48);
         const summarizerFn = async (compactPrompt) => {
-          const compactorId = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', candidate.id].find(id =>
-            id !== 'antigravity' &&
-            selectedIds.includes(id) &&
-            findUsableApiForModel(id) &&
-            !RateLimitManager.getCooldownState(id).inCooldown
-          );
+          const compactorId = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', candidate.id].find(id => {
+            const ent = AVAILABLE_MODELS.find(m => m.id === id);
+            return !ent?.agent &&
+              !String(id).startsWith('antigravity') &&
+              selectedIds.includes(id) &&
+              findUsableApiForModel(id) &&
+              !RateLimitManager.getCooldownState(id).inCooldown;
+          });
           if (!compactorId) return '';
           const compApi = findUsableApiForModel(compactorId);
           const compRes = await callModelOnce({
@@ -641,16 +857,33 @@
           sessionKey
         });
 
-        onStatus && onStatus(`Step ${step + 1} · ${usedModelName}`);
+        const ephText = (typeof global.AGENT_EPHEMERAL_REMINDER === 'string') ? global.AGENT_EPHEMERAL_REMINDER.trim() : '';
+        const stepContents = compressedContents.map(m => ({ ...m, parts: Array.isArray(m.parts) ? [...m.parts] : [] }));
+        if (ephText && stepContents.length) {
+          for (let i = stepContents.length - 1; i >= 0; i--) {
+            if (stepContents[i].role !== 'model') {
+              stepContents[i].parts.push({ text: `\n\n${ephText}` });
+              break;
+            }
+          }
+        }
+
+        const isOvh = candidate.entry?.api === 'ovh';
+        const ovhRoute = isOvh && typeof RateLimitManager.getOvhReadyRoute === 'function'
+          ? (RateLimitManager.getOvhReadyRoute(candidate.id, !!ovhViaWorker) || (ovhViaWorker ? 'worker' : 'direct'))
+          : null;
+        const routeTag = isOvh && ovhRoute ? ` [${ovhRoute}]` : '';
+        onStatus && onStatus(`Step ${step + 1} · ${usedModelName}${routeTag}`);
 
         try {
           let stepRaw = '';
           stepResult = await callModelOnce({
             modelId: candidate.id,
             apiObj: candidate.apiObj,
-            contents: compressedContents,
+            contents: stepContents,
             systemPrompt: fullSystemPrompt,
             useSearch: useWebSearch,
+            forceOvhRoute: ovhRoute,
             signal,
             onThoughtDelta: (d) => emitThought(d),
             onAnswerDelta: (d) => {
@@ -661,9 +894,38 @@
               }
             }
           });
+          if (isOvh && ovhRoute && typeof RateLimitManager.recordOvhRouteSuccess === 'function') {
+            RateLimitManager.recordOvhRouteSuccess(candidate.id, ovhRoute);
+          }
+          upperSkipState.delete(candidate.id);
           break;
         } catch (err) {
           if (err.name === 'AbortError') throw err;
+
+          if (isOvh && ovhRoute && typeof RateLimitManager.recordOvhRouteError === 'function') {
+            const cls = RateLimitManager.recordOvhRouteError(candidate.id, ovhRoute, err.status || 500, err.errText || err.message, err.headers);
+            const altRoute = ovhRoute === 'direct' ? 'worker' : 'direct';
+            if (RateLimitManager.getOvhReadyRoute(candidate.id, altRoute === 'worker') === altRoute) {
+              triedInStep.delete(candidate.id);
+              preferModelId = candidate.id;
+              emitThought(`\n\n*↻ ${usedModelName} (${ovhRoute}) limited (${cls.reason}) → trying ${altRoute}…*\n\n`);
+              continue;
+            }
+            const stOvh = upperSkipState.get(candidate.id) || { fails: 0, skipRemaining: 0 };
+            stOvh.fails += 1;
+            stOvh.skipRemaining = stOvh.fails;
+            upperSkipState.set(candidate.id, stOvh);
+            const nextPool = rankCandidateModels(selectedIds, { ...rankOpts, preferModelId, exclude: triedInStep });
+            const nextId = nextPool.ready[0]?.id || 'none';
+            AgentLogger.switchModel(candidate.id, nextId, `OVH both routes failed (${cls.reason})`);
+            emitThought(`\n\n*⚠ ${usedModelName} (both direct & worker failed) → switching…*\n\n`);
+            continue;
+          }
+
+          const stErr = upperSkipState.get(candidate.id) || { fails: 0, skipRemaining: 0 };
+          stErr.fails += 1;
+          stErr.skipRemaining = stErr.fails;
+          upperSkipState.set(candidate.id, stErr);
           const cls = RateLimitManager.recordError(candidate.id, err.status || 500, err.errText || err.message, err.headers);
 
           // Z.ai glm-4.7-flash overload -> immediate fallback to identical weights @cf/zai-org/glm-4.7-flash on Cloudflare

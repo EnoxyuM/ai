@@ -492,6 +492,15 @@
   function getWorkspaceFilesSnapshot() {
     const files = {};
     try {
+      if (typeof currentFiles === 'function') {
+        const cur = currentFiles();
+        if (cur && typeof cur === 'object' && !Array.isArray(cur)) {
+          for (const [name, content] of Object.entries(cur)) {
+            if (name && typeof content === 'string') files[name] = content;
+          }
+          if (Object.keys(files).length) return files;
+        }
+      }
       if (typeof projects !== 'undefined' && typeof selectedProjectId !== 'undefined' && selectedProjectId) {
         const proj = projects.find(p => p.id === selectedProjectId);
         if (proj) {

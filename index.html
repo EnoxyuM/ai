@@ -431,6 +431,7 @@ New Chat
 <script src="context_engine.js"></script>
 <script src="rag_engine.js"></script>
 <script src="agent_tools.js"></script>
+<script src="agent_system_prompt.js"></script>
 <script src="agent_runtime.js"></script>
 <script>
 const WORKER_URL = 'https://ai.enoxy.workers.dev';
@@ -452,6 +453,7 @@ on every drop (agents replay from interaction.created); if the endpoint answers
 with a JSON snapshot instead of SSE, the worker expands its steps into the same
 events, so re-attaching yields a growing picture. Only Stop cancels a run. */
 const POLL_INTERVAL = 5000;
+const POLL_MAX_MS = 4 * 60 * 60 * 1000;
 const STREAM_RECONNECT_DELAY = 3000;
 const STREAM_EMPTY_LIMIT = 5;
 const STREAM_STALL_LIMIT = 60;
@@ -738,18 +740,28 @@ if (Date.now() - started > POLL_MAX_MS) return { status: 'timeout', settled: tru
 await abortableSleep(POLL_INTERVAL, signal);
 }
 }
-/* Reads one agent SSE pipe and hands each parsed event to onEvent. SSE comments
-(keepalive) and unknown event / delta types are skipped by design. */
+/* Reads one agent SSE pipe and hands each parsed event (and optional sseId) to onEvent.
+SSE comments (keepalive) and unknown event / delta types are skipped by design. */
 async function readAgentSSE(response, onEvent) {
 const reader = response.body.getReader();
 const decoder = new TextDecoder();
 let buffer = '';
+let currentSseId = '';
 const handleLine = (line) => {
 const trimmed = line.trim();
+if (!trimmed) { currentSseId = ''; return; }
+if (trimmed.startsWith('id:')) {
+currentSseId = trimmed.substring(3).trim();
+return;
+}
 if (!trimmed.startsWith('data:')) return;
 const jsonStr = trimmed.substring(5).trim();
 if (!jsonStr || jsonStr === '[DONE]') return;
-try { onEvent(JSON.parse(jsonStr)); } catch (e) {}
+try {
+const ev = JSON.parse(jsonStr);
+if (currentSseId && !ev.event_id && !ev.id) ev.event_id = currentSseId;
+onEvent(ev);
+} catch (e) {}
 };
 while (true) {
 const { value, done } = await reader.read();
@@ -762,40 +774,67 @@ for (const line of lines) handleLine(line);
 buffer += decoder.decode();
 if (buffer.trim()) handleLine(buffer);
 }
-/* Keeps re-attaching to the live view until the run completes or fails. Agents
-replay from interaction.created on every attach, so onEvent must treat that event
-as "reset and rebuild". Gives up only when the pipe cannot attach, keeps yielding
-nothing, or keeps returning snapshots that never grow. */
+/* Keeps re-attaching to the live view until the run completes or fails.
+Uses last_event_id when available so Google's Interactions API resumes from the
+exact drop point after per-stream deadlines (10-60 min) without losing live output.
+When an SSE error (such as "Deadline expired before operation could complete") arrives,
+we verify the actual background interaction status via GET before treating it as fatal. */
 async function watchAgentRun(id, key, signal, onEvent) {
-let emptyStreak = 0, stallStreak = 0;
+let emptyStreak = 0, stallStreak = 0, lastEventId = '';
 while (true) {
 if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
-let attached = false, gotAny = false, grew = false, completed = false, failed = false;
+let attached = false, gotAny = false, grew = false, completed = false, streamErrMsg = '';
 try {
+const reqBody = { action: 'interactionStream', key, previousInteractionId: id };
+if (lastEventId) reqBody.lastEventId = lastEventId;
 const res = await fetch(WORKER_URL, {
 method: 'POST',
 headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-body: JSON.stringify({ action: 'interactionStream', key, previousInteractionId: id }),
+body: JSON.stringify(reqBody),
 signal
 });
 if (res.ok && res.body) {
 attached = true;
 await readAgentSSE(res, (ev) => {
 gotAny = true;
+const evId = ev.event_id || ev.id;
+if (evId) lastEventId = String(evId);
 const t = ev.event_type;
 if (t === 'step.start' || t === 'step.delta') grew = true;
 if (t === 'interaction.completed') completed = true;
-if (t === 'error') failed = true;
+if (t === 'error') {
+streamErrMsg = ev.error?.message || 'Agent stream error';
+return; // Verify via fetchInteractionState below before treating as fatal
+}
 onEvent(ev);
 });
 }
 } catch (err) {
 if (err.name === 'AbortError' || (signal && signal.aborted)) throw err;
 }
-if (completed || failed || (signal && signal.aborted)) return { completed, failed };
+if (completed || (signal && signal.aborted)) return { completed, failed: false };
+if (streamErrMsg || !attached) {
+const st = await fetchInteractionState(id, key, signal).catch(() => null);
+if (st) {
+if (st.settled && st.status !== 'failed' && st.status !== 'missing') {
+return { completed: true, failed: false };
+}
+if (st.status === 'failed' || st.status === 'missing') {
+onEvent({ event_type: 'error', error: { message: st.error || streamErrMsg || `Interaction ${st.status}` } });
+return { completed: false, failed: true };
+}
+// Still in_progress on server (e.g. stream hit per-leg Deadline expired) -> reset streaks and reconnect
+if (st.status === 'in_progress') {
+emptyStreak = 0;
+stallStreak = 0;
+await abortableSleep(STREAM_RECONNECT_DELAY, signal);
+continue;
+}
+}
+}
 if (gotAny) emptyStreak = 0; else emptyStreak++;
 if (grew) stallStreak = 0; else stallStreak++;
-if (!attached || emptyStreak >= STREAM_EMPTY_LIMIT || stallStreak >= STREAM_STALL_LIMIT) {
+if (emptyStreak >= STREAM_EMPTY_LIMIT || stallStreak >= STREAM_STALL_LIMIT) {
 return { completed: false, failed: false };
 }
 await abortableSleep(STREAM_RECONNECT_DELAY, signal);
@@ -2114,6 +2153,9 @@ agentModeBtn.classList.toggle('active', on);
 agentModeBtn.title = on ? 'Agent Mode (Enabled)' : 'Agent Mode (Off)';
 }
 if (agentSettingsBtn) agentSettingsBtn.hidden = !on;
+document.querySelectorAll('.model-option').forEach(opt => {
+opt.classList.toggle('active', !on && typeof selectedModel !== 'undefined' && opt.getAttribute('data-value') === selectedModel);
+});
 }
 
 function renderAgentSettings() {
@@ -2322,7 +2364,7 @@ sourceLabel = res.root || 'workspace\\Wibecoder';
 if (!files.length) {
 const fallbackList = [
 'index.html', 'models.js', 'projects.js', 'rate_limiter.js',
-'agent_tools.js', 'context_engine.js', 'rag_engine.js', 'agent_runtime.js', 'agent_logger.js',
+'agent_tools.js', 'context_engine.js', 'rag_engine.js', 'agent_system_prompt.js', 'agent_runtime.js', 'agent_logger.js',
 'CF_worker.txt', 'session_summary.md'
 ];
 const fetched = await Promise.all(fallbackList.map(async (name) => {

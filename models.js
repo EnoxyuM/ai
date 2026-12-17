@@ -243,9 +243,10 @@ document.querySelectorAll('.api-item').forEach(el => el.classList.toggle('active
 function renderModelSelector() {
 const container = document.getElementById('modelSelectContainer');
 if (!container) return;
+const agentOn = typeof AgentRuntime !== 'undefined' && AgentRuntime.isAgentModeEnabled();
 container.innerHTML = `<div class="right-panel-title">Models</div>` +
 AVAILABLE_MODELS.map(m => `
-<div class="model-option ${m.id === selectedModel ? 'active' : ''}" data-value="${m.id}" title="${escapeHTML(m.name)}">
+<div class="model-option ${!agentOn && m.id === selectedModel ? 'active' : ''}" data-value="${m.id}" title="${escapeHTML(m.name)}">
 <div class="model-option-name">${escapeHTML(m.name)}</div>
 ${m.vision ? `<span class="model-vision-badge">${SVG_ICONS.image}</span>` : ''}
 ${m.search ? `<span class="model-search-badge">${SVG_ICONS.web}</span>` : ''}
@@ -253,10 +254,15 @@ ${m.search ? `<span class="model-search-badge">${SVG_ICONS.web}</span>` : ''}
 `).join('');
 }
 function selectModel(modelValue) {
+if (typeof AgentRuntime !== 'undefined' && AgentRuntime.isAgentModeEnabled()) {
+AgentRuntime.setAgentModeEnabled(false);
+if (typeof updateAgentModeUi === 'function') updateAgentModeUi();
+}
 selectedModel = modelValue;
 localStorage.setItem('selectedModel', modelValue);
+const agentOn = typeof AgentRuntime !== 'undefined' && AgentRuntime.isAgentModeEnabled();
 document.querySelectorAll('.model-option').forEach(opt => {
-opt.classList.toggle('active', opt.getAttribute('data-value') === modelValue);
+opt.classList.toggle('active', !agentOn && opt.getAttribute('data-value') === modelValue);
 });
 syncApiSelectionWithModel();
 if (typeof updateAgentOptions === 'function') updateAgentOptions();

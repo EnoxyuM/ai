@@ -250,11 +250,43 @@
     let modelUsed = 'cache';
     let newlyEmbedded = 0;
 
-    // Embed missing chunks in batches
+    // Embed missing chunks in batches with 30K TPM pacing for large codebases
+    const tpmWindow = [];
+    const paceTpm = async (estTokens) => {
+      const limit = 26000;
+      while (true) {
+        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        const now = Date.now();
+        while (tpmWindow.length && now - tpmWindow[0].ts > 61000) tpmWindow.shift();
+        const used = tpmWindow.reduce((s, x) => s + x.tokens, 0);
+        if (used + estTokens <= limit || !tpmWindow.length) {
+          tpmWindow.push({ ts: now, tokens: estTokens });
+          break;
+        }
+        const waitMs = Math.min(15000, Math.max(500, 61000 - (now - tpmWindow[0].ts)));
+        await new Promise((res, rej) => {
+          const t = setTimeout(res, waitMs);
+          if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); }, { once: true });
+        });
+      }
+    };
+
     for (let i = 0; i < missingChunks.length; i += BATCH_SIZE) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       const batch = missingChunks.slice(i, i + BATCH_SIZE);
-      const res = await callEmbedBatch(batch, apiKey, 'document', signal);
+      const batchTokens = batch.reduce((s, c) => s + Math.ceil((c.text || '').length / 3.6), 0);
+      await paceTpm(batchTokens);
+      let res;
+      try {
+        res = await callEmbedBatch(batch, apiKey, 'document', signal);
+      } catch (err) {
+        if (err.status === 429) {
+          await new Promise(r => setTimeout(r, 8000));
+          res = await callEmbedBatch(batch, apiKey, 'document', signal);
+        } else {
+          throw err;
+        }
+      }
       modelUsed = res.modelUsed;
       const toStore = [];
       for (let j = 0; j < batch.length; j++) {

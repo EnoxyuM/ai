@@ -179,9 +179,13 @@
       }
     }
 
-    // Z.ai overload
-    if (apiType === 'zai' && /temporarily overloaded|overloaded|busy|1302|1305/i.test(text)) {
-      return { kind: 'overloaded', scope: 'model', reason: 'Z.ai service temporarily overloaded', cooldownMs: 90 * 1000 };
+    // Z.ai: almost always overloaded/unavailable -> randomized 3..10 minute cooldown
+    if (apiType === 'zai' && status !== 401 && status !== 403 && status !== 413) {
+      const zaiRandMs = (180 + Math.floor(Math.random() * 421)) * 1000;
+      const reasonTxt = /temporarily overloaded|overloaded|busy|1302|1305/i.test(text)
+        ? 'Z.ai service temporarily overloaded'
+        : `Z.ai unavailable (${status || 'err'})`;
+      return { kind: 'overloaded', scope: 'model', reason: reasonTxt, cooldownMs: zaiRandMs, skipBackoff: true };
     }
 
     // Rate limits (429 or explicit quota/rate-limit text)
@@ -231,21 +235,26 @@
      * Soft advisory: record a request attempt without blocking future calls.
      * Per user requirement: never hard-block before an actual error occurs.
      */
-    recordRequest(modelId) {
+    recordRequest(modelId, estTokens = 0) {
       const spec = getModelSpec(modelId);
       const cache = loadCache();
       const now = Date.now();
       const cutoff = now - 60000;
+      const tok = Math.max(0, Number(estTokens) || 0);
 
       if (!cache.models[modelId]) cache.models[modelId] = {};
       const m = cache.models[modelId];
       m.recentRequests = (m.recentRequests || []).filter(t => t > cutoff);
       m.recentRequests.push(now);
+      m.recentTokens = (m.recentTokens || []).filter(x => x && x.t > cutoff);
+      if (tok > 0) m.recentTokens.push({ t: now, k: tok });
 
       if (!cache.providers[spec.api]) cache.providers[spec.api] = {};
       const p = cache.providers[spec.api];
       p.recentRequests = (p.recentRequests || []).filter(t => t > cutoff);
       p.recentRequests.push(now);
+      p.recentTokens = (p.recentTokens || []).filter(x => x && x.t > cutoff);
+      if (tok > 0) p.recentTokens.push({ t: now, k: tok });
 
       saveCache(cache);
     },
@@ -267,7 +276,7 @@
 
       // Exponential backoff with jitter for repeated short cooldowns, capped at 30m
       let duration = cls.cooldownMs;
-      if (duration > 0 && duration < 15 * 60 * 1000 && errCount > 1) {
+      if (!cls.skipBackoff && duration > 0 && duration < 15 * 60 * 1000 && errCount > 1) {
         const mult = Math.min(8, Math.pow(1.6, errCount - 1));
         const jitter = 1 + (Math.random() * 0.2 - 0.1);
         duration = Math.min(30 * 60 * 1000, Math.round(duration * mult * jitter));
@@ -441,6 +450,33 @@
       const rpm = spec.rpm || 10;
       const ratio = mRecent / rpm;
       return Math.max(0.1, 1 - Math.min(0.9, ratio * 0.8));
+    },
+
+    /**
+     * Proactive pre-call budget check: penalizes models whose TPM or context window
+     * cannot comfortably handle `estInputTokens` right now (e.g. Groq 8K TPM vs 250K TPM models).
+     */
+    getProactiveFitScore(modelId, estInputTokens = 0) {
+      const est = Math.max(0, Number(estInputTokens) || 0);
+      if (!est) return 1.0;
+      const spec = getModelSpec(modelId);
+      const ctx = spec.ctx || 128000;
+      if (est > ctx * 0.85) return 0.08;
+
+      if (!spec.ignoreTpm && spec.tpm && spec.tpm < Infinity) {
+        const cache = loadCache();
+        const cutoff = Date.now() - 60000;
+        const usedModelTok = (cache.models[modelId]?.recentTokens || [])
+          .filter(x => x && x.t > cutoff)
+          .reduce((s, x) => s + (x.k || 0), 0);
+        const usedProvTok = (PROVIDER_LIMITS[spec.api]?.sharedDaily && cache.providers[spec.api]?.recentTokens)
+          ? cache.providers[spec.api].recentTokens.filter(x => x && x.t > cutoff).reduce((s, x) => s + (x.k || 0), 0)
+          : usedModelTok;
+        const used = Math.max(usedModelTok, usedProvTok);
+        if (est > spec.tpm * 0.92) return 0.12;
+        if (used + est > spec.tpm * 0.95) return 0.25;
+      }
+      return 1.0;
     },
 
     /**
