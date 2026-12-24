@@ -9,15 +9,15 @@ const AVAILABLE_MODELS = [
 { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash', api: 'gemini', search: false, vision: true },
 { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', api: 'gemini', search: true, vision: true },
 { id: 'gemini-robotics-er-2-preview', name: 'Gemini Robotics ER 2 Preview', api: 'gemini', search: true, vision: true },
-{ id: 'gemma-4-31b-it', name: 'Gemma 4 31B', api: 'gemini', search: false, vision: true },
-{ id: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B', api: 'gemini', search: false, vision: true },
+{ id: 'gemma-4-31b-it', name: 'Gemma 4 31B', api: 'gemini', search: true, vision: true },
+{ id: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B', api: 'gemini', search: true, vision: true },
 { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', api: 'grok', search: false, vision: true },
-{ id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', api: 'grok', search: true, vision: false },
-{ id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', api: 'grok', search: true, vision: false },
-{ id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL (OpenRouter)', api: 'openrouter', search: true, vision: true },
-{ id: 'nvidia/nemotron-3.5-lightning:free', name: 'Nemotron 3.5 Lightning (OpenRouter)', api: 'openrouter', search: true, vision: false },
-{ id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron 3 Ultra 550B (OpenRouter)', api: 'openrouter', search: true, vision: false },
-{ id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni 30B (OpenRouter)', api: 'openrouter', search: true, vision: true },
+{ id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', api: 'grok', search: false, vision: false },
+{ id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', api: 'grok', search: false, vision: false },
+{ id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL (OpenRouter)', api: 'openrouter', search: false, vision: true },
+{ id: 'nvidia/nemotron-3.5-lightning:free', name: 'Nemotron 3.5 Lightning (OpenRouter)', api: 'openrouter', search: false, vision: false },
+{ id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron 3 Ultra 550B (OpenRouter)', api: 'openrouter', search: false, vision: false },
+{ id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni 30B (OpenRouter)', api: 'openrouter', search: false, vision: true },
 { id: '@cf/openai/gpt-oss-120b', name: 'GPT-OSS 120B (Cloudflare)', api: 'cloudflare', search: false, vision: false },
 { id: '@cf/meta/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout 17B (Cloudflare)', api: 'cloudflare', search: false, vision: true },
 { id: '@cf/mistralai/mistral-small-3.1-24b-instruct', name: 'Mistral Small 3.1 24B (Cloudflare)', api: 'cloudflare', search: false, vision: true },
@@ -49,22 +49,66 @@ const AVAILABLE_MODELS = [
 { id: 'command-a-vision-07-2025', name: 'Command A Vision (Cohere)', api: 'cohere', search: false, vision: true },
 { id: 'command-a-03-2025', name: 'Command A (Cohere)', api: 'cohere', search: false, vision: false },
 { id: 'north-mini-code-1.0', name: 'North Mini Code (Cohere)', api: 'cohere', search: false, vision: false },
-{ id: 'command-r7b-12-2024', name: 'Command R7B (Cohere)', api: 'cohere', search: false, vision: false }
+{ id: 'command-r7b-12-2024', name: 'Command R7B (Cohere)', api: 'cohere', search: false, vision: false },
+{ id: 'deepseek-v4.1-flash:free', name: 'DeepSeek V4.1 Flash (TokenHarbor)', api: 'tokenharbor', search: false, vision: true },
+{ id: 'mimo-v2.6-flash:free', name: 'MiMo V2.6 Flash (TokenHarbor)', api: 'tokenharbor', search: false, vision: true },
+{ id: 'kilo-auto/free', name: 'Auto Free (Kilo)', api: 'kilo', search: false, vision: false },
+{ id: 'prime-intellect/intellect-4:free', name: 'INTELLECT-4 (Kilo)', api: 'kilo', search: false, vision: false },
+{ id: 'recursive/flint-v1.1:free', name: 'Flint 1.1 (Kilo)', api: 'kilo', search: false, vision: false },
+{ id: 'kilo:nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL (Kilo)', api: 'kilo', search: false, vision: true },
+{ id: 'kilo:nvidia/nemotron-3.5-lightning:free', name: 'Nemotron 3.5 Lightning (Kilo)', api: 'kilo', search: false, vision: false },
+{ id: 'kilo:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni 30B (Kilo)', api: 'kilo', search: false, vision: true },
+{ id: 'upstage/solar-mini-4-5-free', name: 'Solar Mini 4.5 (Kilo)', api: 'kilo', search: false, vision: false },
+{ id: 'liquid/lfm-3-1.7b:free', name: 'LFM3-1.7B (Kilo)', api: 'kilo', search: false, vision: false },
+// GigaChat (AI Studio — official free chat models)
+{ id: 'GigaChat-4-708B-A41B', name: 'GigaChat 4 708B (GigaChat)', api: 'gigachat', search: false, vision: false },
+{ id: 'GigaChat-4-37B-A4B', name: 'GigaChat 4 37B (GigaChat)', api: 'gigachat', search: false, vision: false },
+{ id: 'GigaChat-3.5-Omni-435B-A28B', name: 'GigaChat 3.5 Omni 435B (GigaChat)', api: 'gigachat', search: false, vision: true },
+// NaraRouter (free plan; :online web search supported)
+{ id: 'glm-5.3-flash-free', name: 'GLM 5.3 Flash Free (NaraRouter)', api: 'nararouter', search: true, vision: true },
+{ id: 'lfm3-1.7b', name: 'LFM3-1.7B (NaraRouter)', api: 'nararouter', search: true, vision: false },
+{ id: 'mistral-medium-free', name: 'Mistral Medium Free (NaraRouter)', api: 'nararouter', search: true, vision: true },
+{ id: 'subq-savant-1.4', name: 'SubQ Savant 1.4 (NaraRouter)', api: 'nararouter', search: true, vision: true },
+// Mixlayer ($0/$0 free model)
+{ id: 'qwen/qwen3.5-4b-free', name: 'Qwen 3.5 4B Free (Mixlayer)', api: 'mixlayer', search: false, vision: true },
+// OrcaRouter (free models)
+{ id: 'orcarouter/free', name: 'Auto Free (OrcaRouter)', api: 'orcarouter', search: false, vision: false },
+{ id: 'deepseek/deepseek-v4.1-flash-1214-free', name: 'DeepSeek V4.1 Flash 1214 Free (OrcaRouter)', api: 'orcarouter', search: false, vision: false },
+{ id: 'z-ai/glm-5.3-flash-free', name: 'GLM 5.3 Flash Free (OrcaRouter)', api: 'orcarouter', search: false, vision: false },
+// CLōD (2 free models)
+{ id: 'clod/gemma-4-31b-it', name: 'Gemma 4 31B IT (CLōD)', api: 'clod', search: false, vision: true },
+{ id: 'clod/qwen3p5-9b', name: 'Qwen 3.5 9B (CLōD)', api: 'clod', search: false, vision: false },
+// AI Horde (free crowdsourced workers; anonymous key 0000000000 allowed)
+{ id: 'Qwen/Qwen3.8-Flash-Next', name: 'Qwen 3.8 Flash Next (AI Horde)', api: 'aihorde', search: false, vision: false },
+{ id: 'Qwen/Qwen4-35B-A3B', name: 'Qwen 4 35B A3B (AI Horde)', api: 'aihorde', search: false, vision: false },
+{ id: 'koboldcpp/Qwen3-Coder-Next', name: 'Qwen 3 Coder Next (AI Horde)', api: 'aihorde', search: false, vision: false },
+{ id: 'koboldcpp/G4-MeroMero-26B-A4B-it-uncensored-heretic', name: 'G4 MeroMero 26B A4B (AI Horde)', api: 'aihorde', search: false, vision: true },
+{ id: 'koboldcpp/L3-8B-Stheno-v3.2', name: 'L3 8B Stheno v3.2 (AI Horde)', api: 'aihorde', search: false, vision: false },
+{ id: 'koboldcpp/Llama-3.2-3B-Instruct', name: 'Llama 3.2 3B (AI Horde)', api: 'aihorde', search: false, vision: false },
+{ id: 'koboldcpp/gemma-4-E4B-it', name: 'Gemma 4 E4B (AI Horde)', api: 'aihorde', search: false, vision: false }
 ];
 const API_TYPES = {
 gemini:      { label: 'Gemini',       placeholder: 'Paste Gemini API key',                     sharePrefix: 'gem' },
-grok:        { label: 'Grok / Groq',  placeholder: 'Grok (xai-...) or Groq (gsk_...) API key', sharePrefix: 'grk' },
+grok:        { label: 'Groq',         placeholder: 'Paste Groq API key (gsk_...)',               sharePrefix: 'grk' },
 openrouter:  { label: 'OpenRouter',   placeholder: 'Paste OpenRouter API key (sk-or-...)',     sharePrefix: 'opr' },
 cloudflare:  { label: 'Cloudflare',   placeholder: 'Paste Cloudflare API token',               sharePrefix: 'cfw', needsAccountId: true },
 zai:         { label: 'Z.ai (GLM)',   placeholder: 'Paste Z.ai API key',                       sharePrefix: 'zai' },
 cohere:      { label: 'Cohere',       placeholder: 'Paste Cohere API key (trial works)',       sharePrefix: 'coh' },
+tokenharbor: { label: 'TokenHarbor',  placeholder: 'Paste TokenHarbor API key (thk_live_...)', sharePrefix: 'thk' },
+kilo:        { label: 'Kilo',         placeholder: 'Paste Kilo API key (app.kilo.ai)',         sharePrefix: 'klo' },
+gigachat:    { label: 'GigaChat',     placeholder: 'Paste GigaChat Bearer token',              sharePrefix: 'gch' },
+nararouter:  { label: 'NaraRouter',   placeholder: 'Paste NaraRouter API key (sk-nry-...)',    sharePrefix: 'nra' },
+mixlayer:    { label: 'Mixlayer',     placeholder: 'Paste Mixlayer API key',                   sharePrefix: 'mxl' },
+orcarouter:  { label: 'OrcaRouter',   placeholder: 'Paste OrcaRouter API key',                 sharePrefix: 'orc' },
+clod:        { label: 'CLōD',         placeholder: 'Paste CLōD API key',                       sharePrefix: 'cld' },
+aihorde:     { label: 'AI Horde',     placeholder: 'Paste AI Horde key (or 0000000000)',       sharePrefix: 'aih' },
 tavily:      { label: 'Tavily (Search)', placeholder: 'Paste Tavily API key (tvly-...)',       sharePrefix: 'tvl' },
 you:         { label: 'You.com (Search)', placeholder: 'Paste You.com API key (ydc-...)',      sharePrefix: 'you' },
 firecrawl:   { label: 'Firecrawl (Search)', placeholder: 'Paste Firecrawl API key (fc-...)',   sharePrefix: 'fcr' },
 // Anonymous only: no key is ever stored or sent, 2 requests/min per IP per model.
 ovh:         { label: 'OVHcloud',     keyless: true }
 };
-const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'cloudflare', 'zai', 'cohere', 'tavily', 'you', 'firecrawl'];
+const API_TYPE_ORDER = ['gemini', 'grok', 'openrouter', 'cloudflare', 'zai', 'cohere', 'tokenharbor', 'kilo', 'gigachat', 'nararouter', 'mixlayer', 'orcarouter', 'clod', 'aihorde', 'tavily', 'you', 'firecrawl'];
 const MODEL_ORDER_KEY = 'model_order';
 const DRAG_THRESHOLD = 5;
 const TOUCH_HOLD_MS = 260;
@@ -458,6 +502,14 @@ addOpenRouterBtn: 'openrouter',
 addCloudflareBtn: 'cloudflare',
 addZaiBtn: 'zai',
 addCohereBtn: 'cohere',
+addTokenHarborBtn: 'tokenharbor',
+addKiloBtn: 'kilo',
+addGigaChatBtn: 'gigachat',
+addNaraRouterBtn: 'nararouter',
+addMixlayerBtn: 'mixlayer',
+addOrcaRouterBtn: 'orcarouter',
+addClodBtn: 'clod',
+addAiHordeBtn: 'aihorde',
 addTavilyBtn: 'tavily',
 addYouBtn: 'you',
 addFirecrawlBtn: 'firecrawl'
@@ -486,3 +538,275 @@ renderModelSelector();
 renderApiManager();
 initEventsAndDelegation();
 }
+
+/* Lightweight Agent Mode preferences & placeholder state (harness removed) */
+(function (global) {
+  'use strict';
+  const AGENT_MODE_KEY = 'agent_mode_enabled';
+  const AGENT_MODELS_KEY = 'agent_selected_models';
+  const AGENT_MODEL_ORDER_KEY = 'agent_model_order_v1';
+  const AGENT_SEARCH_PROVIDERS_KEY = 'agent_search_providers';
+  const ALL_SEARCH_PROVIDERS = ['you', 'firecrawl', 'tavily'];
+
+  const SMART_MODEL_ORDER = [
+    'gemini-4-hydrogen',
+    'deepseek-v4.1-flash:free',
+    'deepseek/deepseek-v4.1-flash-1214-free',
+    'DeepSeek-V4.1-Flash-1017',
+    'glm-5.3-flash-free',
+    'z-ai/glm-5.3-flash-free',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash',
+    'gemini-3-flash-preview',
+    'Qwen3.8-27B',
+    '@cf/qwen/qwen3.8-27b',
+    'qwen3.6-35b-a3b',
+    'mimo-v2.6-flash:free',
+    '@cf/zai-org/glm-4.7-flash',
+    'nvidia/nemotron-3-ultra-550b-a55b:free',
+    'prime-intellect/intellect-4:free',
+    'recursive/flint-v1.1:free',
+    'Qwen/Qwen3.8-Flash-Next',
+    'Qwen/Qwen4-35B-A3B',
+    'koboldcpp/Qwen3-Coder-Next',
+    'subq-savant-1.4',
+    'mistral-medium-free'
+  ];
+
+  // Shared-pool Smart models that are weaker than the best model from the same provider
+  // (stay visible in SMART_MODEL_ORDER so user can toggle them on, but off by default).
+  const SMART_DISABLED_BY_DEFAULT = new Set([
+    'mimo-v2.6-flash:free',      // TokenHarbor (shares 7d pool with deepseek-v4.1-flash:free)
+    'z-ai/glm-5.3-flash-free',   // OrcaRouter (lower priority than deepseek/deepseek-v4.1-flash-1214-free)
+    '@cf/zai-org/glm-4.7-flash', // Cloudflare (shares 10k Neurons/day with @cf/qwen/qwen3.8-27b)
+    'recursive/flint-v1.1:free', // Kilo (shares 200 req/hr IP pool with prime-intellect/intellect-4:free)
+    'Qwen/Qwen4-35B-A3B',        // AI Horde (shares queue with Qwen/Qwen3.8-Flash-Next)
+    'koboldcpp/Qwen3-Coder-Next',// AI Horde (shares queue with Qwen/Qwen3.8-Flash-Next)
+    'subq-savant-1.4',           // NaraRouter (weaker than glm-5.3-flash-free)
+    'mistral-medium-free'        // NaraRouter (weaker than glm-5.3-flash-free)
+  ]);
+
+  const FAST_MODEL_ORDER = [
+    'qwen/qwen3.8-27b',
+    'openai/gpt-oss-120b',
+    'openai/gpt-oss-20b',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'upstage/solar-mini-4-5-free',
+    'GigaChat-4-708B-A41B',
+    'glm-4.7-flash',
+    'glm-4.5-flash',
+    'glm-4.6v-flash',
+    'gemini-robotics-er-2-preview',
+    'nvidia/nemotron-3.5-lightning:free',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'GigaChat-4-37B-A4B',
+    'command-a-reasoning-08-2025',
+    'kilo:nvidia/nemotron-3.5-lightning:free',
+    'kilo:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    'kilo:nvidia/nemotron-3.5-super-vl:free',
+    '@cf/openai/gpt-oss-120b',
+    '@cf/openai/gpt-oss-20b',
+    'gpt-oss-120b',
+    'gpt-oss-20b',
+    'qwen3-vl-30b-a3b',
+    '@cf/qwen/qwen2.5-coder-32b-instruct',
+    'Mistral-Small-3.2-24B-Instruct-2506',
+    '@cf/mistralai/mistral-small-3.1-24b-instruct',
+    '@cf/google/gemma-4-26b-a4b-it',
+    'gemma-4-26b-a4b',
+    '@cf/meta/llama-4-scout-17b-16e-instruct',
+    '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    'Meta-Llama-3_3-70B-Instruct',
+    'Olala-v1.0-mini-7A1B',
+    'command-a-plus-05-2026',
+    'command-a-vision-07-2025',
+    'command-r7b-12-2024',
+    '@cf/aisingapore/gemma-sea-lion-v4-27b-it',
+    '@cf/ibm-granite/granite-4.0-h-micro',
+    '@cf/meta/llama-3.2-3b-instruct',
+    '@cf/mistral/mistral-7b-instruct-v0.2-lora',
+    'gemma-4-31b-it',
+    'gemma-4-26b-a4b-it',
+    'koboldcpp/G4-MeroMero-26B-A4B-it-uncensored-heretic',
+    'koboldcpp/L3-8B-Stheno-v3.2',
+    'koboldcpp/Llama-3.2-3B-Instruct',
+    'koboldcpp/gemma-4-E4B-it',
+    'lfm3-1.7b',
+    'GigaChat-3.5-Omni-435B-A28B',
+    'clod/qwen3p5-9b',
+    'qwen/qwen3.5-4b-free',
+    'clod/gemma-4-31b-it',
+    'command-a-03-2025',
+    'north-mini-code-1.0',
+    'liquid/lfm-3-1.7b:free'
+  ];
+
+  const DEFAULT_AGENT_MODELS = Array.from(new Set([
+    ...SMART_MODEL_ORDER.filter(id => !SMART_DISABLED_BY_DEFAULT.has(id)),
+    ...FAST_MODEL_ORDER
+  ]));
+
+  function getDefaultAgentModels() {
+    return DEFAULT_AGENT_MODELS.filter(id => AVAILABLE_MODELS.some(m => m.id === id));
+  }
+
+  function isAgentModeEnabled() {
+    try {
+      let tabVal = sessionStorage.getItem(AGENT_MODE_KEY);
+      if (tabVal === null) {
+        tabVal = localStorage.getItem(AGENT_MODE_KEY) === 'true' ? 'true' : 'false';
+        sessionStorage.setItem(AGENT_MODE_KEY, tabVal);
+      }
+      return tabVal === 'true';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function setAgentModeEnabled(enabled) {
+    const val = enabled ? 'true' : 'false';
+    try { sessionStorage.setItem(AGENT_MODE_KEY, val); } catch (e) {}
+    try { localStorage.setItem(AGENT_MODE_KEY, val); } catch (e) {}
+  }
+
+  function getAgentSelectedModels() {
+    try {
+      const raw = localStorage.getItem(AGENT_MODELS_KEY);
+      if (!raw) return getDefaultAgentModels();
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const valid = new Set(AVAILABLE_MODELS.map(m => m.id));
+        const list = parsed.filter(id => valid.has(id));
+        if (!localStorage.getItem('agent_models_schema_v2')) {
+          const existing = new Set(list);
+          for (const id of getDefaultAgentModels()) {
+            if (!existing.has(id)) list.push(id);
+          }
+          localStorage.setItem(AGENT_MODELS_KEY, JSON.stringify(list));
+          localStorage.setItem('agent_models_schema_v2', '1');
+        }
+        return list;
+      }
+    } catch (e) {}
+    return getDefaultAgentModels();
+  }
+
+  function setAgentSelectedModels(ids) {
+    localStorage.setItem(AGENT_MODELS_KEY, JSON.stringify(Array.from(new Set(ids))));
+  }
+
+  function resetAgentSelectedModels() {
+    localStorage.removeItem(AGENT_MODELS_KEY);
+    return getDefaultAgentModels();
+  }
+
+  function getDefaultAgentModelOrder() {
+    const valid = new Set(AVAILABLE_MODELS.map(m => m.id));
+    const smart = SMART_MODEL_ORDER.filter(id => valid.has(id));
+    const fast = FAST_MODEL_ORDER.filter(id => valid.has(id));
+    const used = new Set([...smart, ...fast]);
+    const other = AVAILABLE_MODELS.map(m => m.id).filter(id => !used.has(id));
+    return { smart, fast, other };
+  }
+
+  function normalizeAgentModelOrder(rawOrder) {
+    const valid = new Set(AVAILABLE_MODELS.map(m => m.id));
+    const seen = new Set();
+    const pick = (arr) => {
+      const out = [];
+      if (!Array.isArray(arr)) return out;
+      for (const id of arr) {
+        if (valid.has(id) && !seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+      return out;
+    };
+    const smart = pick(rawOrder?.smart);
+    const fast = pick(rawOrder?.fast);
+    const other = pick(rawOrder?.other);
+
+    const smartDefaultSet = new Set(SMART_MODEL_ORDER);
+    const fastDefaultSet = new Set(FAST_MODEL_ORDER);
+    for (const id of SMART_MODEL_ORDER) {
+      if (valid.has(id) && !seen.has(id)) { seen.add(id); smart.push(id); }
+    }
+    for (const id of FAST_MODEL_ORDER) {
+      if (valid.has(id) && !seen.has(id)) { seen.add(id); fast.push(id); }
+    }
+    for (const m of AVAILABLE_MODELS) {
+      if (!seen.has(m.id)) {
+        seen.add(m.id);
+        if (smartDefaultSet.has(m.id)) smart.push(m.id);
+        else if (fastDefaultSet.has(m.id)) fast.push(m.id);
+        else other.push(m.id);
+      }
+    }
+    return { smart, fast, other };
+  }
+
+  function getAgentModelOrder() {
+    try {
+      const raw = localStorage.getItem(AGENT_MODEL_ORDER_KEY);
+      if (!raw) return getDefaultAgentModelOrder();
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return normalizeAgentModelOrder(parsed);
+      }
+    } catch (e) {}
+    return getDefaultAgentModelOrder();
+  }
+
+  function setAgentModelOrder(orderObj) {
+    const normalized = normalizeAgentModelOrder(orderObj);
+    localStorage.setItem(AGENT_MODEL_ORDER_KEY, JSON.stringify(normalized));
+    return normalized;
+  }
+
+  function resetAgentModelOrder() {
+    localStorage.removeItem(AGENT_MODEL_ORDER_KEY);
+    return getDefaultAgentModelOrder();
+  }
+
+  function getAgentSearchProviders() {
+    try {
+      const raw = localStorage.getItem(AGENT_SEARCH_PROVIDERS_KEY);
+      if (raw === null) return [...ALL_SEARCH_PROVIDERS];
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(p => ALL_SEARCH_PROVIDERS.includes(p));
+      }
+    } catch (e) {}
+    return [...ALL_SEARCH_PROVIDERS];
+  }
+
+  function setAgentSearchProviders(providers) {
+    const clean = Array.from(new Set((Array.isArray(providers) ? providers : []).filter(p => ALL_SEARCH_PROVIDERS.includes(p))));
+    localStorage.setItem(AGENT_SEARCH_PROVIDERS_KEY, JSON.stringify(clean));
+  }
+
+  function resetAgentSearchProviders() {
+    localStorage.removeItem(AGENT_SEARCH_PROVIDERS_KEY);
+    return [...ALL_SEARCH_PROVIDERS];
+  }
+
+  global.AgentRuntime = {
+    ALL_SEARCH_PROVIDERS,
+    isAgentModeEnabled,
+    setAgentModeEnabled,
+    getAgentSelectedModels,
+    setAgentSelectedModels,
+    resetAgentSelectedModels,
+    getAgentModelOrder,
+    setAgentModelOrder,
+    resetAgentModelOrder,
+    getAgentSearchProviders,
+    setAgentSearchProviders,
+    resetAgentSearchProviders,
+    getDefaultAgentModels
+  };
+})(window);
