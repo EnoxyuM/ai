@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Wibecoder PC Bridge",
+  "version": "1.2.0",
+  "description": "Silent bridge connecting Wibecoder (including blob: and nested iframes) to the local PC Bridge on 127.0.0.1:47821.",
+  "host_permissions": [
+    "http://127.0.0.1:47821/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content_isolated.js"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["page_bridge.js"],
+      "world": "MAIN",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_start"
+    }
+  ]
+}
